@@ -1526,4 +1526,750 @@ Laisse une chaîne vide si une information est absente.`;
                         pendingDeleteId = card.id;
                         document.getElementById("deleteModalDesc").textContent =
                             `Voulez-vous vraiment supprimer la carte de ${[card.prenom, card.nom].filter(Boolean).join(" ") || card.entreprise} ?`;
-                        document.getElementById("deleteModal").classList.remove("hidden
+                        document.getElementById("deleteModal").classList.remove("hidden");
+                    }
+                });
+            });
+        }
+
+        function renderAll() {
+            renderFolders();
+            renderCards();
+        }
+
+        // =====================================================================
+        // 9. MODALES CARTE & IMPORT FICHIERS
+        // =====================================================================
+        function updateModalFileNamePreview() {
+            const fakeCard = {
+                entreprise: document.getElementById("fieldEntreprise").value,
+                nom: document.getElementById("fieldNom").value,
+                prenom: document.getElementById("fieldPrenom").value
+            };
+            document.getElementById("cardModalFileNamePreview").textContent = buildCardFileName(fakeCard);
+        }
+
+        function openCardModalForNew(imageDataUrl) {
+            currentModalImageDataUrl = imageDataUrl;
+            document.getElementById("cardForm").reset();
+            document.getElementById("fieldCardId").value = "";
+            document.getElementById("cardModalTitle").textContent = "Nouvelle carte de visite";
+            document.getElementById("modalImagePreview").src = imageDataUrl;
+            updateModalFileNamePreview();
+            setAiBanner(null, "");
+            document.getElementById("cardModal").classList.remove("hidden");
+            runAiExtractionInModal();
+        }
+
+        function openCardModalForEdit(card) {
+            currentModalImageDataUrl = card.imageDataUrl || "";
+            document.getElementById("fieldCardId").value = card.id;
+            document.getElementById("fieldEntreprise").value = card.entreprise || "";
+            document.getElementById("fieldNom").value = card.nom || "";
+            document.getElementById("fieldPrenom").value = card.prenom || "";
+            document.getElementById("fieldPoste").value = card.poste || "";
+            document.getElementById("fieldEmail").value = card.email || "";
+            document.getElementById("fieldTelephone").value = card.telephone || "";
+            document.getElementById("fieldSiteWeb").value = card.siteWeb || "";
+            document.getElementById("fieldAdresse").value = card.adresse || "";
+            document.getElementById("fieldNotes").value = card.notes || "";
+            document.getElementById("cardModalTitle").textContent = "Modifier la carte de visite";
+            document.getElementById("modalImagePreview").src = currentModalImageDataUrl;
+            updateModalFileNamePreview();
+            setAiBanner(null, "");
+            document.getElementById("cardModal").classList.remove("hidden");
+        }
+
+        async function handleSelectedImageFiles(fileList) {
+            const files = Array.from(fileList || []).filter(f => f.type.startsWith("image/"));
+            if (!files.length) {
+                showToast("Veuillez sélectionner une image valide.", "warning");
+                return;
+            }
+            try {
+                const dataUrl = await compressImageFile(files[0]);
+                openCardModalForNew(dataUrl);
+            } catch (err) {
+                showToast("Impossible de charger l'image sélectionnée.", "error");
+            }
+        }
+
+        function closeMobileSidebar() {
+            document.getElementById("sidebar").classList.add("-translate-x-full");
+            document.getElementById("sidebarOverlay").classList.add("hidden");
+        }
+
+        // =====================================================================
+        // 10. AUTHENTIFICATION EMAIL/MOT DE PASSE (FIREBASE + FALLBACK SHA-256)
+        // =====================================================================
+        const LOCAL_ACCOUNTS_KEY = "scancard_pro_local_accounts_v1";
+        const LOCAL_SESSION_KEY = "scancard_pro_local_session_v1";
+
+        function isValidEmail(email) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+
+        async function hashPasswordSha256(password) {
+            const data = new TextEncoder().encode(password);
+            const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+            return Array.from(new Uint8Array(hashBuffer))
+                .map(b => b.toString(16).padStart(2, "0"))
+                .join("");
+        }
+
+        function getLocalAccounts() {
+            try {
+                return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY) || "[]");
+            } catch {
+                return [];
+            }
+        }
+
+        function saveLocalAccounts(accounts) {
+            localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
+        }
+
+        function getStoredLocalSession() {
+            try {
+                const raw = localStorage.getItem(LOCAL_SESSION_KEY) || sessionStorage.getItem(LOCAL_SESSION_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function setStoredLocalSession(userObj, rememberMe) {
+            localStorage.removeItem(LOCAL_SESSION_KEY);
+            sessionStorage.removeItem(LOCAL_SESSION_KEY);
+            const target = rememberMe ? localStorage : sessionStorage;
+            target.setItem(LOCAL_SESSION_KEY, JSON.stringify(userObj));
+        }
+
+        function clearStoredLocalSession() {
+            localStorage.removeItem(LOCAL_SESSION_KEY);
+            sessionStorage.removeItem(LOCAL_SESSION_KEY);
+        }
+
+        function shouldUseLocalFallback(errorCode) {
+            return [
+                "auth/operation-not-allowed",
+                "auth/configuration-not-found",
+                "auth/api-key-not-valid",
+                "auth/invalid-api-key",
+                "auth/network-request-failed"
+            ].includes(errorCode);
+        }
+
+        function evaluatePasswordStrength(password) {
+            if (!password) return { level: 0, label: "—", width: "0%", color: "bg-slate-200", textColor: "text-slate-400" };
+            let score = 0;
+            if (password.length >= 6) score++;
+            if (password.length >= 10) score++;
+            if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++;
+            if (/\d/.test(password)) score++;
+            if (/[^A-Za-z0-9]/.test(password)) score++;
+
+            if (score <= 2) {
+                return { level: 1, label: "Faible", width: "33%", color: "bg-rose-500", textColor: "text-rose-600" };
+            }
+            if (score <= 3) {
+                return { level: 2, label: "Moyen", width: "66%", color: "bg-amber-500", textColor: "text-amber-600" };
+            }
+            return { level: 3, label: "Fort", width: "100%", color: "bg-emerald-500", textColor: "text-emerald-600" };
+        }
+
+        function updatePasswordStrengthUI(password) {
+            const bar = document.getElementById("passwordStrengthBar");
+            const label = document.getElementById("passwordStrengthLabel");
+            const res = evaluatePasswordStrength(password);
+            bar.style.width = res.width;
+            bar.className = `h-full rounded-full transition-all duration-300 ${res.color}`;
+            label.textContent = res.label;
+            label.className = `font-semibold ${res.textColor}`;
+        }
+
+        async function enterAuthenticatedApp(user) {
+            currentUser = user;
+            const loadingScreen = document.getElementById("authLoadingScreen");
+            const authScreen = document.getElementById("authScreen");
+            const appShell = document.getElementById("appShell");
+
+            loadingScreen.classList.add("hidden");
+            authScreen.classList.add("hidden");
+            appShell.classList.remove("hidden");
+            appShell.classList.add("flex");
+
+            updateHeaderUserUI(user);
+            loadSyncSettings();
+
+            try {
+                await openDatabase(user.uid);
+                await loadAllCards();
+            } catch (err) {
+                showToast("Erreur d'ouverture de la base locale IndexedDB.", "error");
+            }
+        }
+
+        function leaveAuthenticatedApp() {
+            currentUser = null;
+            closeDatabase();
+            state.cards = [];
+            state.activeFolder = "__ALL__";
+            state.searchQuery = "";
+            document.getElementById("searchInput").value = "";
+            document.getElementById("authForm").reset();
+            document.getElementById("resetPasswordForm").reset();
+            updatePasswordStrengthUI("");
+            hideAuthAlert();
+            setAuthMode("login");
+
+            const loadingScreen = document.getElementById("authLoadingScreen");
+            const authScreen = document.getElementById("authScreen");
+            const appShell = document.getElementById("appShell");
+            loadingScreen.classList.add("hidden");
+            appShell.classList.add("hidden");
+            appShell.classList.remove("flex");
+            authScreen.classList.remove("hidden");
+        }
+
+        function translateAuthError(code) {
+            const messages = {
+                "auth/invalid-credential": "Adresse e-mail ou mot de passe incorrect.",
+                "auth/user-not-found": "Aucun compte n'est associé à cette adresse e-mail.",
+                "auth/wrong-password": "Mot de passe incorrect.",
+                "auth/email-already-in-use": "Cette adresse e-mail est déjà utilisée par un autre compte.",
+                "auth/weak-password": "Le mot de passe doit contenir au moins 6 caractères.",
+                "auth/invalid-email": "L'adresse e-mail saisie n'est pas valide.",
+                "auth/too-many-requests": "Trop de tentatives. Veuillez réessayer dans quelques minutes.",
+                "auth/network-request-failed": "Erreur réseau. Vérifiez votre connexion Internet."
+            };
+            return messages[code] || "Une erreur d'authentification est survenue. Veuillez réessayer.";
+        }
+
+        function showAuthAlert(message, type = "error") {
+            const box = document.getElementById("authAlertBox");
+            const icon = document.getElementById("authAlertIcon");
+            const text = document.getElementById("authAlertText");
+            const isSuccess = type === "success";
+            box.className = `rounded-xl p-3.5 text-xs font-medium flex items-start gap-2.5 ${
+                isSuccess
+                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    : "bg-rose-50 text-rose-700 border border-rose-200"
+            }`;
+            icon.setAttribute("data-lucide", isSuccess ? "check-circle-2" : "alert-circle");
+            text.textContent = message;
+            box.classList.remove("hidden");
+            lucide.createIcons({ root: box });
+        }
+
+        function hideAuthAlert() {
+            document.getElementById("authAlertBox").classList.add("hidden");
+        }
+
+        function setAuthMode(mode) {
+            authMode = mode;
+            hideAuthAlert();
+
+            const tabLogin = document.getElementById("tabLoginBtn");
+            const tabRegister = document.getElementById("tabRegisterBtn");
+            const authForm = document.getElementById("authForm");
+            const resetForm = document.getElementById("resetPasswordForm");
+            const nameGroup = document.getElementById("authNameGroup");
+            const confirmGroup = document.getElementById("authConfirmGroup");
+            const strengthGroup = document.getElementById("passwordStrengthGroup");
+            const rememberGroup = document.getElementById("authRememberGroup");
+            const forgotBtn = document.getElementById("forgotPasswordBtn");
+            const submitText = document.getElementById("authSubmitText");
+            const passwordInput = document.getElementById("authPassword");
+            const confirmInput = document.getElementById("authConfirmPassword");
+
+            resetForm.classList.add("hidden");
+            authForm.classList.remove("hidden");
+
+            if (mode === "register") {
+                tabRegister.className = "py-2.5 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-xs transition-all";
+                tabLogin.className = "py-2.5 text-sm font-medium rounded-xl text-slate-500 hover:text-slate-800 transition-all";
+                nameGroup.classList.remove("hidden");
+                confirmGroup.classList.remove("hidden");
+                strengthGroup.classList.remove("hidden");
+                rememberGroup.classList.add("hidden");
+                forgotBtn.classList.add("hidden");
+                submitText.textContent = "Créer mon compte";
+                passwordInput.setAttribute("autocomplete", "new-password");
+                confirmInput.required = true;
+                updatePasswordStrengthUI(passwordInput.value);
+            } else {
+                tabLogin.className = "py-2.5 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-xs transition-all";
+                tabRegister.className = "py-2.5 text-sm font-medium rounded-xl text-slate-500 hover:text-slate-800 transition-all";
+                nameGroup.classList.add("hidden");
+                confirmGroup.classList.add("hidden");
+                strengthGroup.classList.add("hidden");
+                rememberGroup.classList.remove("hidden");
+                forgotBtn.classList.remove("hidden");
+                submitText.textContent = "Se connecter";
+                passwordInput.setAttribute("autocomplete", "current-password");
+                confirmInput.required = false;
+            }
+        }
+
+        function updateHeaderUserUI(user) {
+            const label = (user.email && user.email.trim()) ? user.email.trim() : (user.displayName || "Utilisateur");
+            const sourceForInitials = (user.displayName && user.displayName.trim()) ? user.displayName.trim() : label;
+            const initials = sourceForInitials
+                .split(/[\s@._-]+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map(part => part[0].toUpperCase())
+                .join("") || "U";
+
+            document.getElementById("headerUserName").textContent = label;
+            document.getElementById("headerUserName").title = label;
+            document.getElementById("headerUserAvatar").textContent = initials;
+        }
+
+        function initAuthEvents() {
+            document.getElementById("tabLoginBtn").addEventListener("click", () => setAuthMode("login"));
+            document.getElementById("tabRegisterBtn").addEventListener("click", () => setAuthMode("register"));
+
+            document.getElementById("authPassword").addEventListener("input", (e) => {
+                if (authMode === "register") {
+                    updatePasswordStrengthUI(e.target.value);
+                }
+            });
+
+            const setupPasswordToggle = (btnId, inputId) => {
+                const btn = document.getElementById(btnId);
+                const input = document.getElementById(inputId);
+                btn.addEventListener("click", () => {
+                    const isHidden = input.type === "password";
+                    input.type = isHidden ? "text" : "password";
+                    btn.innerHTML = `<i data-lucide="${isHidden ? "eye-off" : "eye"}" class="w-4 h-4"></i>`;
+                    lucide.createIcons({ root: btn });
+                });
+            };
+            setupPasswordToggle("togglePasswordBtn", "authPassword");
+            setupPasswordToggle("toggleConfirmPasswordBtn", "authConfirmPassword");
+
+            document.getElementById("authForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                hideAuthAlert();
+
+                const email = document.getElementById("authEmail").value.trim().toLowerCase();
+                const password = document.getElementById("authPassword").value;
+                const fullName = document.getElementById("authFullName").value.trim();
+                const confirmPassword = document.getElementById("authConfirmPassword").value;
+                const rememberMe = document.getElementById("authRememberMe").checked;
+                const submitBtn = document.getElementById("authSubmitBtn");
+
+                if (!isValidEmail(email)) {
+                    showAuthAlert("Veuillez saisir une adresse e-mail valide.");
+                    return;
+                }
+                if (password.length < 6) {
+                    showAuthAlert("Le mot de passe doit contenir au moins 6 caractères.");
+                    return;
+                }
+                if (authMode === "register") {
+                    if (!fullName) {
+                        showAuthAlert("Veuillez saisir votre nom et prénom.");
+                        return;
+                    }
+                    if (password !== confirmPassword) {
+                        showAuthAlert("Les deux mots de passe ne correspondent pas.");
+                        return;
+                    }
+                }
+
+                submitBtn.disabled = true;
+                try {
+                    if (auth) {
+                        try {
+                            await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
+                            if (authMode === "register") {
+                                const cred = await createUserWithEmailAndPassword(auth, email, password);
+                                await updateProfile(cred.user, { displayName: fullName });
+                                updateHeaderUserUI(cred.user);
+                            } else {
+                                await signInWithEmailAndPassword(auth, email, password);
+                            }
+                            return;
+                        } catch (fbErr) {
+                            if (!shouldUseLocalFallback(fbErr.code)) {
+                                showAuthAlert(translateAuthError(fbErr.code));
+                                return;
+                            }
+                        }
+                    }
+
+                    // Authentification locale sécurisée (Web Crypto SHA-256)
+                    const accounts = getLocalAccounts();
+                    const passwordHash = await hashPasswordSha256(password);
+
+                    if (authMode === "register") {
+                        if (accounts.some(acc => acc.email === email)) {
+                            showAuthAlert("Cette adresse e-mail est déjà utilisée par un autre compte.");
+                            return;
+                        }
+                        const newUser = {
+                            uid: "local_" + (await hashPasswordSha256(email)).slice(0, 20),
+                            email,
+                            displayName: fullName,
+                            passwordHash,
+                            isLocal: true
+                        };
+                        accounts.push(newUser);
+                        saveLocalAccounts(accounts);
+                        const sessionUser = { uid: newUser.uid, email: newUser.email, displayName: newUser.displayName, isLocal: true };
+                        setStoredLocalSession(sessionUser, true);
+                        await enterAuthenticatedApp(sessionUser);
+                    } else {
+                        const found = accounts.find(acc => acc.email === email);
+                        if (!found || found.passwordHash !== passwordHash) {
+                            showAuthAlert("Adresse e-mail ou mot de passe incorrect.");
+                            return;
+                        }
+                        const sessionUser = { uid: found.uid, email: found.email, displayName: found.displayName, isLocal: true };
+                        setStoredLocalSession(sessionUser, rememberMe);
+                        await enterAuthenticatedApp(sessionUser);
+                    }
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            });
+
+            document.getElementById("forgotPasswordBtn").addEventListener("click", () => {
+                hideAuthAlert();
+                document.getElementById("resetEmail").value = document.getElementById("authEmail").value.trim();
+                document.getElementById("authForm").classList.add("hidden");
+                document.getElementById("resetPasswordForm").classList.remove("hidden");
+            });
+
+            document.getElementById("backToLoginBtn").addEventListener("click", () => {
+                setAuthMode("login");
+            });
+
+            document.getElementById("resetPasswordForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                hideAuthAlert();
+                const email = document.getElementById("resetEmail").value.trim().toLowerCase();
+                if (!isValidEmail(email)) {
+                    showAuthAlert("Veuillez saisir une adresse e-mail valide.");
+                    return;
+                }
+                const btn = document.getElementById("resetSubmitBtn");
+                btn.disabled = true;
+                try {
+                    if (auth) {
+                        try {
+                            await sendPasswordResetEmail(auth, email);
+                            showAuthAlert("Un e-mail de réinitialisation vient d'être envoyé à votre adresse.", "success");
+                            return;
+                        } catch (fbErr) {
+                            if (!shouldUseLocalFallback(fbErr.code)) {
+                                showAuthAlert(translateAuthError(fbErr.code));
+                                return;
+                            }
+                        }
+                    }
+                    const accounts = getLocalAccounts();
+                    if (accounts.some(acc => acc.email === email)) {
+                        showAuthAlert("Demande enregistrée : un lien de réinitialisation a été simulé pour ce compte local.", "success");
+                    } else {
+                        showAuthAlert("Aucun compte n'est associé à cette adresse e-mail.");
+                    }
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            document.getElementById("logoutBtn").addEventListener("click", async () => {
+                clearStoredLocalSession();
+                if (auth && auth.currentUser) {
+                    try {
+                        await signOut(auth);
+                    } catch (err) {
+                        showToast("Erreur lors de la déconnexion.", "error");
+                        return;
+                    }
+                }
+                leaveAuthenticatedApp();
+                showToast("Vous êtes déconnecté.", "info");
+            });
+        }
+
+        // =====================================================================
+        // 11. ÉVÉNEMENTS DE L'APPLICATION PRINCIPALE
+        // =====================================================================
+        function initEvents() {
+            // Sidebar mobile
+            document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+                document.getElementById("sidebar").classList.remove("-translate-x-full");
+                document.getElementById("sidebarOverlay").classList.remove("hidden");
+            });
+            document.getElementById("closeSidebarBtn").addEventListener("click", closeMobileSidebar);
+            document.getElementById("sidebarOverlay").addEventListener("click", closeMobileSidebar);
+
+            // Caméra & Import fichiers
+            const cameraInput = document.getElementById("cameraInput");
+            const fileInput = document.getElementById("fileInput");
+
+            document.getElementById("scanCameraBtn").addEventListener("click", () => cameraInput.click());
+            document.getElementById("importFileBtn").addEventListener("click", () => fileInput.click());
+            document.getElementById("replaceImageBtn").addEventListener("click", () => fileInput.click());
+
+            cameraInput.addEventListener("change", (e) => {
+                handleSelectedImageFiles(e.target.files);
+                e.target.value = "";
+            });
+            fileInput.addEventListener("change", (e) => {
+                handleSelectedImageFiles(e.target.files);
+                e.target.value = "";
+            });
+
+            // Glisser-déposer
+            const dropZone = document.getElementById("dropZone");
+            dropZone.addEventListener("click", (e) => {
+                if (e.target.closest("#addSampleBtnTop")) return;
+                fileInput.click();
+            });
+            ["dragenter", "dragover"].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add("drag-active");
+                });
+            });
+            ["dragleave", "drop"].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove("drag-active");
+                });
+            });
+            dropZone.addEventListener("drop", (e) => {
+                handleSelectedImageFiles(e.dataTransfer.files);
+            });
+
+            // Boutons Carte d'exemple
+            document.getElementById("addSampleBtnTop").addEventListener("click", addSampleCard);
+            document.getElementById("addSampleBtnSidebar").addEventListener("click", () => {
+                closeMobileSidebar();
+                addSampleCard();
+            });
+
+            // Recherche, Tri, Vue Grille/Liste
+            const searchInput = document.getElementById("searchInput");
+            const clearSearchBtn = document.getElementById("clearSearchBtn");
+            searchInput.addEventListener("input", () => {
+                state.searchQuery = searchInput.value;
+                clearSearchBtn.classList.toggle("hidden", !state.searchQuery);
+                renderCards();
+            });
+            clearSearchBtn.addEventListener("click", () => {
+                searchInput.value = "";
+                state.searchQuery = "";
+                clearSearchBtn.classList.add("hidden");
+                renderCards();
+            });
+
+            document.getElementById("sortSelect").addEventListener("change", (e) => {
+                state.sortBy = e.target.value;
+                renderCards();
+            });
+
+            const viewGridBtn = document.getElementById("viewGridBtn");
+            const viewListBtn = document.getElementById("viewListBtn");
+            viewGridBtn.addEventListener("click", () => {
+                state.viewMode = "grid";
+                viewGridBtn.className = "p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all";
+                viewListBtn.className = "p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
+                renderCards();
+            });
+            viewListBtn.addEventListener("click", () => {
+                state.viewMode = "list";
+                viewListBtn.className = "p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all";
+                viewGridBtn.className = "p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
+                renderCards();
+            });
+
+            // Exports Desktop & Mobile
+            document.getElementById("exportZipBtn").addEventListener("click", exportZip);
+            document.getElementById("exportZipBtnMobile").addEventListener("click", exportZip);
+            document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
+            document.getElementById("exportCsvBtnMobile").addEventListener("click", exportCsv);
+            document.getElementById("exportAllVcfBtn").addEventListener("click", downloadAllVcf);
+            document.getElementById("exportAllVcfBtnMobile").addEventListener("click", downloadAllVcf);
+
+            // Modale Carte (fermeture, aperçu nom fichier, relance IA, soumission)
+            ["fieldEntreprise", "fieldNom", "fieldPrenom"].forEach(id => {
+                document.getElementById(id).addEventListener("input", updateModalFileNamePreview);
+            });
+            document.getElementById("reanalyzeAiBtn").addEventListener("click", runAiExtractionInModal);
+            document.getElementById("closeCardModalBtn").addEventListener("click", () => {
+                document.getElementById("cardModal").classList.add("hidden");
+            });
+            document.getElementById("cancelCardModalBtn").addEventListener("click", () => {
+                document.getElementById("cardModal").classList.add("hidden");
+            });
+
+            document.getElementById("cardForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const existingId = document.getElementById("fieldCardId").value;
+                const existing = state.cards.find(c => c.id === existingId);
+
+                const card = {
+                    id: existingId || ("card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)),
+                    entreprise: document.getElementById("fieldEntreprise").value.trim(),
+                    nom: document.getElementById("fieldNom").value.trim(),
+                    prenom: document.getElementById("fieldPrenom").value.trim(),
+                    poste: document.getElementById("fieldPoste").value.trim(),
+                    email: document.getElementById("fieldEmail").value.trim(),
+                    telephone: document.getElementById("fieldTelephone").value.trim(),
+                    siteWeb: document.getElementById("fieldSiteWeb").value.trim(),
+                    adresse: document.getElementById("fieldAdresse").value.trim(),
+                    notes: document.getElementById("fieldNotes").value.trim(),
+                    imageDataUrl: currentModalImageDataUrl || existing?.imageDataUrl || "",
+                    createdAt: existing?.createdAt || Date.now(),
+                    syncStatus: existing?.syncStatus || "none"
+                };
+                card.fileName = buildCardFileName(card);
+
+                try {
+                    card.syncStatus = await syncCardToWebhook("upsert", card);
+                    await putCardInDb(card);
+                    const idx = state.cards.findIndex(c => c.id === card.id);
+                    if (idx >= 0) state.cards[idx] = card;
+                    else state.cards.push(card);
+
+                    document.getElementById("cardModal").classList.add("hidden");
+                    renderAll();
+
+                    if (syncSettings.autoVcfEnabled) {
+                        downloadSingleVcf(card);
+                    }
+                    showToast(existingId ? "Carte mise à jour et classée." : "Carte enregistrée dans son dossier !", "success");
+                } catch (err) {
+                    showToast("Erreur lors de l'enregistrement de la carte.", "error");
+                }
+            });
+
+            // Modale Sync Téléphone
+            document.getElementById("openSyncModalBtn").addEventListener("click", () => {
+                document.getElementById("syncWebhookEnabled").checked = !!syncSettings.webhookEnabled;
+                document.getElementById("syncWebhookUrl").value = syncSettings.webhookUrl || "";
+                document.getElementById("syncAutoVcfEnabled").checked = !!syncSettings.autoVcfEnabled;
+                document.getElementById("syncModal").classList.remove("hidden");
+            });
+            document.getElementById("closeSyncModalBtn").addEventListener("click", () => {
+                document.getElementById("syncModal").classList.add("hidden");
+            });
+            document.getElementById("cancelSyncModalBtn").addEventListener("click", () => {
+                document.getElementById("syncModal").classList.add("hidden");
+            });
+            document.getElementById("saveSyncSettingsBtn").addEventListener("click", () => {
+                syncSettings = {
+                    webhookEnabled: document.getElementById("syncWebhookEnabled").checked,
+                    webhookUrl: document.getElementById("syncWebhookUrl").value.trim(),
+                    autoVcfEnabled: document.getElementById("syncAutoVcfEnabled").checked
+                };
+                saveSyncSettingsToStorage();
+                document.getElementById("syncModal").classList.add("hidden");
+                showToast("Réglages de synchronisation téléphone enregistrés.", "success");
+            });
+            document.getElementById("testWebhookBtn").addEventListener("click", async () => {
+                const url = document.getElementById("syncWebhookUrl").value.trim();
+                if (!url) {
+                    showToast("Veuillez saisir une URL de Webhook avant de tester.", "warning");
+                    return;
+                }
+                try {
+                    const res = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            action: "test",
+                            timestamp: new Date().toISOString(),
+                            contact: {
+                                entreprise: "ScanCard Pro Test",
+                                nom: "Test",
+                                prenom: "Sync",
+                                email: "test@scancard.pro",
+                                telephone: "+33 6 00 00 00 00"
+                            }
+                        })
+                    });
+                    if (res.ok) showToast("Connexion Webhook réussie !", "success");
+                    else showToast(`Le Webhook a répondu avec le statut ${res.status}.`, "warning");
+                } catch {
+                    showToast("Impossible de joindre le Webhook (vérifiez l'URL ou CORS).", "error");
+                }
+            });
+
+            // Modale QR Code
+            document.getElementById("closeQrModalBtn").addEventListener("click", () => {
+                document.getElementById("qrModal").classList.add("hidden");
+            });
+            document.getElementById("qrDownloadVcfBtn").addEventListener("click", () => {
+                if (currentQrCard) downloadSingleVcf(currentQrCard);
+            });
+
+            // Lightbox
+            document.getElementById("closeLightboxBtn").addEventListener("click", () => {
+                document.getElementById("lightboxModal").classList.add("hidden");
+            });
+            document.getElementById("lightboxModal").addEventListener("click", (e) => {
+                if (e.target.id === "lightboxModal") {
+                    document.getElementById("lightboxModal").classList.add("hidden");
+                }
+            });
+
+            // Suppression
+            document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
+                pendingDeleteId = null;
+                document.getElementById("deleteModal").classList.add("hidden");
+            });
+            document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
+                if (!pendingDeleteId) return;
+                const card = state.cards.find(c => c.id === pendingDeleteId);
+                try {
+                    await deleteCardFromDb(pendingDeleteId);
+                    if (card) await syncCardToWebhook("delete", card);
+                    state.cards = state.cards.filter(c => c.id !== pendingDeleteId);
+                    pendingDeleteId = null;
+                    document.getElementById("deleteModal").classList.add("hidden");
+                    renderAll();
+                    showToast("Carte supprimée.", "info");
+                } catch {
+                    showToast("Erreur lors de la suppression.", "error");
+                }
+            });
+        }
+
+        // =====================================================================
+        // 12. DÉMARRAGE DE L'APPLICATION
+        // =====================================================================
+        window.addEventListener("DOMContentLoaded", async () => {
+            lucide.createIcons();
+            initAuthEvents();
+            initEvents();
+
+            const localSession = getStoredLocalSession();
+            if (localSession) {
+                await enterAuthenticatedApp(localSession);
+                return;
+            }
+
+            if (!auth) {
+                leaveAuthenticatedApp();
+                return;
+            }
+
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    await enterAuthenticatedApp(user);
+                } else if (!getStoredLocalSession()) {
+                    leaveAuthenticatedApp();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
