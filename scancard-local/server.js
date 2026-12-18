@@ -11,12 +11,34 @@ const INDEX_FILE = path.join(__dirname, "public", "index.html");
 const sessions = new Map(); // token -> { uid, email, name }
 
 function loadDB() {
-  if (!fs.existsSync(DATA_FILE)) {
+  try {
+    if (!fs.existsSync(DATA_FILE)) {
+      const initial = { users: {}, cardsByUser: {} };
+      fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
+      return initial;
+    }
+    const raw = fs.readFileSync(DATA_FILE, "utf8").trim();
+    if (!raw) {
+      const initial = { users: {}, cardsByUser: {} };
+      fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
+      return initial;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") throw new Error("Format invalide");
+    if (!parsed.users) parsed.users = {};
+    if (!parsed.cardsByUser) parsed.cardsByUser = {};
+    return parsed;
+  } catch (err) {
+    console.error("Erreur lecture data.json, réinitialisation automatique :", err.message);
+    try {
+      if (fs.existsSync(DATA_FILE)) {
+        fs.copyFileSync(DATA_FILE, `${DATA_FILE}.bak-${Date.now()}`);
+      }
+    } catch {}
     const initial = { users: {}, cardsByUser: {} };
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
     return initial;
   }
-  return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
 }
 
 function saveDB(db) {
@@ -35,11 +57,17 @@ function parseBody(req) {
       try { resolve(body ? JSON.parse(body) : {}); }
       catch (e) { reject(e); }
     });
+    req.on("error", reject);
   });
 }
 
 function sendJson(res, status, payload) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS"
+  });
   res.end(JSON.stringify(payload));
 }
 
@@ -60,7 +88,17 @@ function getLocalIP() {
 }
 
 const server = http.createServer(async (req, res) => {
-  const urlPath = req.url.split("?")[0];
+  const urlPath = (req.url || "/").split("?")[0];
+
+  // Préflight CORS
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS"
+    });
+    return res.end();
+  }
 
   // Servir l'interface web
   if (req.method === "GET" && (urlPath === "/" || urlPath === "/index.html")) {
@@ -70,6 +108,11 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return fs.createReadStream(INDEX_FILE).pipe(res);
+  }
+
+  // Healthcheck
+  if (req.method === "GET" && urlPath === "/api/health") {
+    return sendJson(res, 200, { ok: true, mode: "local" });
   }
 
   // Inscription
@@ -100,8 +143,9 @@ const server = http.createServer(async (req, res) => {
       const token = crypto.randomBytes(24).toString("hex");
       sessions.set(token, { uid: user.uid, email: user.email, name: user.name });
       return sendJson(res, 200, { token, user: { uid: user.uid, email: user.email, name: user.name } });
-    } catch {
-      return sendJson(res, 400, { error: "Requête invalide." });
+    } catch (err) {
+      console.error("Erreur /api/register :", err);
+      return sendJson(res, 500, { error: "Erreur serveur lors de la création du compte : " + err.message });
     }
   }
 
@@ -124,15 +168,38 @@ const server = http.createServer(async (req, res) => {
       const token = crypto.randomBytes(24).toString("hex");
       sessions.set(token, { uid: user.uid, email: user.email, name: user.name });
       return sendJson(res, 200, { token, user: { uid: user.uid, email: user.email, name: user.name } });
-    } catch {
-      return sendJson(res, 400, { error: "Requête invalide." });
+    } catch (err) {
+      console.error("Erreur /api/login :", err);
+      return sendJson(res, 500, { error: "Erreur serveur lors de la connexion : " + err.message });
     }
   }
 
-  // Routes protégées : Cartes
+  // Routes protégées
   const sessionUser = getAuthedUser(req);
   if (!sessionUser) {
     return sendJson(res, 401, { error: "Non authentifié." });
+  }
+
+  if (req.method === "GET" && urlPath === "/api/me") {
+    return sendJson(res, 200, { user: sessionUser });
+  }
+
+  if (req.method === "DELETE" && urlPath === "/api/account") {
+    try {
+      const db = loadDB();
+      const emailKey = Object.keys(db.users).find(k => db.users[k].uid === sessionUser.uid);
+      if (emailKey) delete db.users[emailKey];
+      delete db.cardsByUser[sessionUser.uid];
+      saveDB(db);
+
+      for (const [tok, sess] of sessions.entries()) {
+        if (sess.uid === sessionUser.uid) sessions.delete(tok);
+      }
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      console.error("Erreur /api/account :", err);
+      return sendJson(res, 500, { error: "Impossible de supprimer le compte." });
+    }
   }
 
   if (req.method === "GET" && urlPath === "/api/cards") {
@@ -142,16 +209,20 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && urlPath === "/api/cards") {
-    const card = await parseBody(req);
-    if (!card || !card.id) return sendJson(res, 400, { error: "Carte invalide." });
-    const db = loadDB();
-    const list = db.cardsByUser[sessionUser.uid] || [];
-    const idx = list.findIndex(c => c.id === card.id);
-    if (idx >= 0) list[idx] = card;
-    else list.unshift(card);
-    db.cardsByUser[sessionUser.uid] = list;
-    saveDB(db);
-    return sendJson(res, 200, { ok: true, card });
+    try {
+      const card = await parseBody(req);
+      if (!card || !card.id) return sendJson(res, 400, { error: "Carte invalide." });
+      const db = loadDB();
+      const list = db.cardsByUser[sessionUser.uid] || [];
+      const idx = list.findIndex(c => c.id === card.id);
+      if (idx >= 0) list[idx] = card;
+      else list.unshift(card);
+      db.cardsByUser[sessionUser.uid] = list;
+      saveDB(db);
+      return sendJson(res, 200, { ok: true, card });
+    } catch (err) {
+      return sendJson(res, 500, { error: "Erreur lors de l'enregistrement de la carte." });
+    }
   }
 
   if (req.method === "DELETE" && urlPath.startsWith("/api/cards/")) {
@@ -163,14 +234,13 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
 
-  res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-  res.end(JSON.stringify({ error: "Route introuvable" }));
+  sendJson(res, 404, { error: "Route introuvable" });
 });
 
 server.listen(PORT, "0.0.0.0", () => {
   const ip = getLocalIP();
   console.log("==================================================");
-  console.log("ScanCard Pro Local démarré !");
+  console.log("ScanCard Pro Local démarré (v1.2) !");
   console.log(`Ordinateur : http://localhost:${PORT}`);
   console.log(`Téléphone  : http://${ip}:${PORT} (même Wi-Fi)`);
   console.log("==================================================");
