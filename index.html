@@ -27,10 +27,9 @@
           <i data-lucide="scan-line" class="w-6 h-6"></i>
         </div>
         <h1 class="text-2xl font-bold tracking-tight">ScanCard Pro</h1>
-        <p class="text-indigo-100 text-sm mt-1">Classement auto & Synchronisation téléphone</p>
+        <p class="text-indigo-100 text-sm mt-1">Scanner amélioré, classement auto & Sync téléphone</p>
       </div>
 
-      <!-- Onglets -->
       <div class="flex border-b border-slate-200">
         <button type="button" id="tabLogin" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600">
           Connexion
@@ -90,7 +89,7 @@
         </form>
 
         <p class="text-[11px] text-slate-400 text-center mt-5">
-          Vos identifiants sont chiffrés localement (SHA-256) et vos cartes sont cloisonnées par compte.
+          Vos identifiants sont hachés localement (SHA-256) et vos cartes sont stockées dans IndexedDB.
         </p>
       </div>
     </div>
@@ -232,13 +231,23 @@
           <p id="modalUserEmail" class="text-xs text-slate-600"></p>
         </div>
 
+        <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-800">Logos enregistrés</p>
+            <p id="savedLogosCountText" class="text-[11px] text-slate-500">0 logo(s) de référence</p>
+          </div>
+          <button type="button" id="clearLogosBtn" class="px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 bg-white border border-indigo-200 rounded-lg hover:bg-indigo-50">
+            Réinitialiser
+          </button>
+        </div>
+
         <div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2.5">
           <p class="text-xs font-bold uppercase text-red-700 flex items-center gap-1.5">
             <i data-lucide="alert-triangle" class="w-4 h-4"></i>
             Zone de danger
           </p>
           <p class="text-xs text-red-700/90">
-            La suppression de votre compte effacera définitivement vos identifiants ainsi que toutes vos cartes de visite enregistrées sur cet appareil.
+            La suppression de votre compte effacera définitivement vos identifiants ainsi que toutes vos cartes de visite enregistrées.
           </p>
           <button type="button" id="confirmDeleteAccountBtn"
             class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5">
@@ -250,11 +259,11 @@
     </div>
   </div>
 
-  <!-- ===================== MODALE AJOUT / ÉDITION ===================== -->
+  <!-- ===================== MODALE AJOUT / ÉDITION (SCANNER AMÉLIORÉ) ===================== -->
   <div id="cardModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl fade-in">
-      <div class="p-5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
-        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Nouvelle carte de visite</h3>
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Scanner / Nouvelle carte de visite</h3>
         <button type="button" id="closeCardModal" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -264,17 +273,28 @@
         <input type="hidden" id="editCardId" />
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Photo de la carte (remplissage auto OCR)</label>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Photo de la carte (texte + logo)</label>
           <label for="cardImageInput"
             class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-4 cursor-pointer bg-slate-50 transition">
-            <img id="imagePreview" class="hidden max-h-40 rounded-lg mb-2 object-contain" alt="Aperçu" />
+            <img id="imagePreview" class="hidden max-h-44 rounded-lg mb-2 object-contain" alt="Aperçu" />
             <div id="uploadPlaceholder" class="text-center">
               <i data-lucide="camera" class="w-6 h-6 text-indigo-500 mx-auto mb-1"></i>
               <p class="text-xs font-semibold text-slate-700">Prendre une photo ou importer une image</p>
-              <p class="text-[11px] text-slate-400">JPG, PNG, WEBP — lecture automatique des champs</p>
+              <p class="text-[11px] text-slate-400">JPG, PNG, WEBP — détection automatique texte & logo</p>
             </div>
             <input type="file" id="cardImageInput" accept="image/*" capture="environment" class="hidden" />
           </label>
+
+          <div class="mt-2 flex items-center justify-between gap-2">
+            <button type="button" id="rescanBtn" class="hidden text-xs font-semibold text-indigo-600 hover:underline flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              Relancer l'analyse de la carte
+            </button>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer ml-auto">
+              <input type="checkbox" id="learnLogoCheckbox" checked class="rounded text-indigo-600" />
+              Mémoriser le logo de cette entreprise
+            </label>
+          </div>
         </div>
 
         <div id="ocrStatus" class="hidden text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 flex items-center gap-2">
@@ -413,6 +433,7 @@
 
     const USERS_KEY = "scancard_users_v1";
     const SESSION_KEY = "scancard_session_v1";
+    const LOGOS_KEY = "scancard_logos_v1";
 
     function safeCreateIcons() {
       if (typeof lucide !== "undefined" && lucide.createIcons) {
@@ -450,43 +471,184 @@
       return (h >>> 0).toString(16);
     }
 
-    // ===================== LECTURE AUTOMATIQUE DE CARTE (OCR) =====================
-    function parseBusinessCardText(rawText) {
-      const lines = rawText
+    // ===================== SCANNER AMÉLIORÉ : IMAGE, LOGOS & OCR =====================
+    function loadImageElement(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Impossible de charger l'image"));
+        img.src = dataUrl;
+      });
+    }
+
+    async function compressCardImage(dataUrl, maxWidth = 1400) {
+      try {
+        const img = await loadImageElement(dataUrl);
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.85);
+      } catch {
+        return dataUrl;
+      }
+    }
+
+    async function prepareHighContrastOCRImage(dataUrl, cropRect = null) {
+      try {
+        const img = await loadImageElement(dataUrl);
+        const sx = cropRect ? Math.max(0, Math.round(img.width * cropRect.x)) : 0;
+        const sy = cropRect ? Math.max(0, Math.round(img.height * cropRect.y)) : 0;
+        const sw = cropRect ? Math.max(1, Math.round(img.width * cropRect.w)) : img.width;
+        const sh = cropRect ? Math.max(1, Math.round(img.height * cropRect.h)) : img.height;
+
+        const targetMax = 1600;
+        const scale = sw > targetMax ? targetMax / sw : Math.max(1, 900 / Math.max(sw, 1));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(sw * scale);
+        canvas.height = Math.round(sh * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const px = imageData.data;
+        const contrast = 1.35;
+        const intercept = 128 * (1 - contrast);
+
+        for (let i = 0; i < px.length; i += 4) {
+          const gray = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+          let val = gray * contrast + intercept;
+          if (val < 0) val = 0;
+          if (val > 255) val = 255;
+          px[i] = val;
+          px[i + 1] = val;
+          px[i + 2] = val;
+        }
+        ctx.putImageData(imageData, 0, 0);
+        return canvas.toDataURL("image/png");
+      } catch {
+        return dataUrl;
+      }
+    }
+
+    function getSavedLogos() {
+      try { return JSON.parse(localStorage.getItem(LOGOS_KEY) || "[]"); } catch { return []; }
+    }
+
+    function saveLogoReference(company, dataUrl) {
+      const cleanCompany = (company || "").trim();
+      if (!cleanCompany || !dataUrl) return;
+      const logos = getSavedLogos();
+      const idx = logos.findIndex(l => l.company.toLowerCase() === cleanCompany.toLowerCase());
+      const entry = { company: cleanCompany, image: dataUrl, updatedAt: Date.now() };
+      if (idx >= 0) logos[idx] = entry;
+      else logos.push(entry);
+      try {
+        localStorage.setItem(LOGOS_KEY, JSON.stringify(logos));
+      } catch {
+        // Ignore si localStorage est plein
+      }
+      updateSavedLogosLabel();
+    }
+
+    function clearSavedLogos() {
+      localStorage.removeItem(LOGOS_KEY);
+      updateSavedLogosLabel();
+      showToast("Bibliothèque de logos réinitialisée");
+    }
+
+    function updateSavedLogosLabel() {
+      const el = document.getElementById("savedLogosCountText");
+      if (!el) return;
+      const count = getSavedLogos().length;
+      el.textContent = `${count} logo(s) de référence`;
+    }
+
+    async function computeLogoSignature(dataUrl) {
+      try {
+        const img = await loadImageElement(dataUrl);
+        // Analyse sur les zones typiques d'un logo (gauche et haut de la carte)
+        const canvas = document.createElement("canvas");
+        canvas.width = 24;
+        canvas.height = 24;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, Math.max(1, Math.round(img.width * 0.45)), Math.max(1, Math.round(img.height * 0.45)), 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        const vec = [];
+        for (let i = 0; i < data.length; i += 4) {
+          vec.push(Math.round(data[i] / 32), Math.round(data[i + 1] / 32), Math.round(data[i + 2] / 32));
+        }
+        return vec;
+      } catch {
+        return null;
+      }
+    }
+
+    async function detectCompanyFromLogo(dataUrl) {
+      const logos = getSavedLogos();
+      if (!logos.length) return "";
+      const targetVec = await computeLogoSignature(dataUrl);
+      if (!targetVec) return "";
+
+      let bestCompany = "";
+      let bestScore = Infinity;
+
+      for (const item of logos) {
+        const refVec = await computeLogoSignature(item.image);
+        if (!refVec || refVec.length !== targetVec.length) continue;
+        let diff = 0;
+        for (let i = 0; i < targetVec.length; i++) {
+          diff += Math.abs(targetVec[i] - refVec[i]);
+        }
+        if (diff < bestScore) {
+          bestScore = diff;
+          bestCompany = item.company;
+        }
+      }
+
+      return bestScore < 620 ? bestCompany : "";
+    }
+
+    function parseBusinessCardText(rawText, logoDetectedCompany = "") {
+      const lines = (rawText || "")
         .split(/\r?\n/)
-        .map(l => l.trim())
+        .map(l => l.replace(/[|•©®™]/g, " ").replace(/\s{2,}/g, " ").trim())
         .filter(l => l.length > 1);
 
       const fullText = lines.join("\n");
 
       // 1. E-mail
       const emailMatch = fullText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-      const email = emailMatch ? emailMatch[0] : "";
+      const email = emailMatch ? emailMatch[0].toLowerCase() : "";
 
       // 2. Téléphone
       const phoneMatch = fullText.match(/(?:\+|00)?\d[\d\s.\-()]{7,}\d/);
       const phone = phoneMatch ? phoneMatch[0].replace(/\s{2,}/g, " ").trim() : "";
 
-      // 3. Entreprise via nom de domaine e-mail si professionnel
-      let company = "";
-      if (email && !/@(gmail|yahoo|outlook|hotmail|icloud|orange|wanadoo|free|sfr|laposte)\./i.test(email)) {
+      // 3. Entreprise : logo reconnu > domaine e-mail pro > ligne d'entreprise
+      let company = logoDetectedCompany || "";
+      if (!company && email && !/@(gmail|yahoo|outlook|hotmail|icloud|live|orange|wanadoo|free|sfr|laposte|gmx)\./i.test(email)) {
         const domain = email.split("@")[1].split(".")[0];
-        company = domain.charAt(0).toUpperCase() + domain.slice(1);
+        if (domain && domain.length > 1) {
+          company = domain.charAt(0).toUpperCase() + domain.slice(1);
+        }
       }
 
-      const textLines = lines.filter(l => {
-        if (email && l.includes(email)) return false;
-        if (phone && l.replace(/\D/g, "").includes(phone.replace(/\D/g, ""))) return false;
-        if (/https?:\/\/|www\.|\.fr\b|\.com\b/i.test(l)) return false;
+      const filteredLines = lines.filter(l => {
+        if (email && l.toLowerCase().includes(email)) return false;
+        if (phone && l.replace(/\D/g, "").includes(phone.replace(/\D/g, "")) && phone.replace(/\D/g, "").length >= 8) return false;
+        if (/^https?:\/\/|^www\.|\.(fr|com|net|org|io|eu|co)\b/i.test(l)) return false;
         return true;
       });
 
       // 4. Poste / Fonction
-      const titleRegex = /(directeur|directrice|manager|gérant|président|fondateur|chef|responsable|consultant|ingénieur|commercial|architecte|ceo|cto|cfo|founder|director|head|lead|développeur|avocat|expert|chargé)/i;
+      const titleRegex = /(directeur|directrice|manager|gérant|président|fondateur|chef|responsable|consultant|ingénieur|commercial|architecte|ceo|cto|cfo|coo|founder|director|head|lead|développeur|avocat|expert|chargé|adjoint|associé)/i;
       let title = "";
       let titleIdx = -1;
-      textLines.forEach((l, i) => {
-        if (!title && titleRegex.test(l)) {
+      filteredLines.forEach((l, i) => {
+        if (!title && titleRegex.test(l) && l.length <= 60) {
           title = l;
           titleIdx = i;
         }
@@ -495,9 +657,11 @@
       // 5. Prénom & Nom
       let firstName = "";
       let lastName = "";
-      for (let i = 0; i < textLines.length; i++) {
+      for (let i = 0; i < filteredLines.length; i++) {
         if (i === titleIdx) continue;
-        const words = textLines[i].split(/\s+/).filter(w => /^[A-Za-zÀ-ÖØ-öø-ÿ'-]+$/.test(w));
+        const candidate = filteredLines[i];
+        if (company && candidate.toLowerCase() === company.toLowerCase()) continue;
+        const words = candidate.split(/\s+/).filter(w => /^[A-Za-zÀ-ÖØ-öø-ÿ'-]{2,}$/.test(w));
         if (words.length === 2 || words.length === 3) {
           firstName = words[0];
           lastName = words.slice(1).join(" ");
@@ -505,36 +669,58 @@
         }
       }
 
+      // 6. Repli Entreprise si toujours vide
       if (!company) {
-        const fallbackCompany = textLines.find(l => l !== title && l !== `${firstName} ${lastName}`.trim());
-        if (fallbackCompany) company = fallbackCompany;
+        const companyKeywordRegex = /\b(sas|sarl|sa|eurl|inc|llc|ltd|corp|group|groupe|studio|agence|conseil|consulting|solutions|tech|lab|labs|services)\b/i;
+        const byKeyword = filteredLines.find((l, idx) => idx !== titleIdx && `${firstName} ${lastName}`.trim() !== l && companyKeywordRegex.test(l));
+        if (byKeyword) {
+          company = byKeyword;
+        } else {
+          const fallbackLine = filteredLines.find((l, idx) => idx !== titleIdx && `${firstName} ${lastName}`.trim() !== l && l.length <= 45);
+          if (fallbackLine) company = fallbackLine;
+        }
       }
 
-      return { company, firstName, lastName, title, phone, email, rawText };
+      return { company, firstName, lastName, title, phone, email };
     }
 
-    async function runCardOCR(dataUrl) {
+    async function runEnhancedCardScanner(dataUrl) {
       const statusBox = document.getElementById("ocrStatus");
       const statusText = document.getElementById("ocrStatusText");
 
       if (typeof Tesseract === "undefined") {
-        showToast("Module OCR indisponible. Saisie manuelle possible.", true);
+        showToast("Moteur OCR non chargé. Vérifiez votre connexion ou saisissez manuellement.", true);
         return;
       }
 
       statusBox.classList.remove("hidden");
-      statusText.textContent = "Lecture de la carte de visite en cours...";
+      statusText.textContent = "Détection du logo et préparation de l'image...";
 
       try {
-        const result = await Tesseract.recognize(dataUrl, "fra+eng", {
+        const logoCompany = await detectCompanyFromLogo(dataUrl);
+        const processedPrimary = await prepareHighContrastOCRImage(dataUrl);
+
+        statusText.textContent = "Analyse du texte de la carte (Passe 1/2)...";
+        let res = await Tesseract.recognize(processedPrimary, "fra+eng", {
           logger: m => {
             if (m.status === "recognizing text" && typeof m.progress === "number") {
-              statusText.textContent = `Analyse OCR : ${Math.round(m.progress * 100)}%`;
+              statusText.textContent = `Lecture de la carte : ${Math.round(m.progress * 100)}%`;
             }
           }
         });
 
-        const parsed = parseBusinessCardText(result.data.text || "");
+        let rawText = (res.data && res.data.text) ? res.data.text.trim() : "";
+
+        // Seconde passe sur la zone supérieure/gauche si le texte extrait est très court
+        if (rawText.length < 18) {
+          statusText.textContent = "Affinage de la lecture sur la zone supérieure (Passe 2/2)...";
+          const topCrop = await prepareHighContrastOCRImage(dataUrl, { x: 0, y: 0, w: 1, h: 0.65 });
+          const res2 = await Tesseract.recognize(topCrop, "fra+eng");
+          const extra = (res2.data && res2.data.text) ? res2.data.text.trim() : "";
+          rawText = [rawText, extra].filter(Boolean).join("\n");
+        }
+
+        const parsed = parseBusinessCardText(rawText, logoCompany);
 
         if (parsed.company && !document.getElementById("fieldCompany").value) {
           document.getElementById("fieldCompany").value = parsed.company;
@@ -555,12 +741,13 @@
           document.getElementById("fieldEmail").value = parsed.email;
         }
 
-        statusText.textContent = "Champs pré-remplis automatiquement — vérifiez avant d'enregistrer.";
-        showToast("Informations extraites de la carte !");
+        const logoInfo = logoCompany ? ` (Logo reconnu : ${logoCompany})` : "";
+        statusText.textContent = `Analyse terminée${logoInfo} — vérifiez ou complétez les champs avant d'enregistrer.`;
+        showToast("Carte analysée et champs pré-remplis !");
       } catch (err) {
-        console.error("Erreur OCR :", err);
-        statusText.textContent = "Lecture automatique impossible. Vous pouvez saisir les champs manuellement.";
-        showToast("Erreur lors de la lecture OCR", true);
+        console.error("Erreur scanner :", err);
+        statusText.textContent = "Analyse automatique impossible sur cette image. Saisie manuelle disponible.";
+        showToast("Erreur lors du scan automatique", true);
       }
     }
 
@@ -659,6 +846,7 @@
       document.getElementById("dropdownUserEmail").textContent = user.email || "";
       document.getElementById("modalUserName").textContent = user.name || "Utilisateur";
       document.getElementById("modalUserEmail").textContent = user.email || "";
+      updateSavedLogosLabel();
       updateHeaderSyncBadge();
       openUserDB(user.uid);
     }
@@ -963,9 +1151,11 @@
       document.getElementById("modalTitle").textContent = "Nouvelle carte de visite";
       document.getElementById("cardForm").reset();
       document.getElementById("editCardId").value = "";
+      document.getElementById("learnLogoCheckbox").checked = true;
       pendingImageDataUrl = "";
       document.getElementById("imagePreview").classList.add("hidden");
       document.getElementById("uploadPlaceholder").classList.remove("hidden");
+      document.getElementById("rescanBtn").classList.add("hidden");
       document.getElementById("ocrStatus").classList.add("hidden");
       document.getElementById("cardModal").classList.remove("hidden");
     }
@@ -986,9 +1176,11 @@
         document.getElementById("imagePreview").src = pendingImageDataUrl;
         document.getElementById("imagePreview").classList.remove("hidden");
         document.getElementById("uploadPlaceholder").classList.add("hidden");
+        document.getElementById("rescanBtn").classList.remove("hidden");
       } else {
         document.getElementById("imagePreview").classList.add("hidden");
         document.getElementById("uploadPlaceholder").classList.remove("hidden");
+        document.getElementById("rescanBtn").classList.add("hidden");
       }
       document.getElementById("cardModal").classList.remove("hidden");
     }
@@ -1031,6 +1223,7 @@
     // ===================== INITIALISATION =====================
     document.addEventListener("DOMContentLoaded", () => {
       safeCreateIcons();
+      updateSavedLogosLabel();
 
       // Authentification
       document.getElementById("tabLogin").onclick = () => setAuthMode("login");
@@ -1061,11 +1254,13 @@
       document.getElementById("menuLogoutBtn").onclick = logout;
       document.getElementById("menuOptionsModalBtn").onclick = () => {
         optionsDropdown.classList.add("hidden");
+        updateSavedLogosLabel();
         document.getElementById("accountOptionsModal").classList.remove("hidden");
       };
       document.getElementById("closeAccountOptionsModal").onclick = () => {
         document.getElementById("accountOptionsModal").classList.add("hidden");
       };
+      document.getElementById("clearLogosBtn").onclick = clearSavedLogos;
       document.getElementById("menuDeleteAccountBtn").onclick = () => {
         optionsDropdown.classList.add("hidden");
         handleDeleteAccount();
@@ -1086,29 +1281,37 @@
         showToast("Fichier global .vcf prêt pour votre téléphone !");
       };
 
-      // Modale Carte + OCR automatique
+      // Modale Carte + Scanner amélioré
       document.getElementById("closeCardModal").onclick = () => document.getElementById("cardModal").classList.add("hidden");
       document.getElementById("cancelCardBtn").onclick = () => document.getElementById("cardModal").classList.add("hidden");
+
       document.getElementById("cardImageInput").onchange = (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files && e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = async (ev) => {
-          pendingImageDataUrl = ev.target.result;
+          pendingImageDataUrl = await compressCardImage(ev.target.result);
           document.getElementById("imagePreview").src = pendingImageDataUrl;
           document.getElementById("imagePreview").classList.remove("hidden");
           document.getElementById("uploadPlaceholder").classList.add("hidden");
-          await runCardOCR(pendingImageDataUrl);
+          document.getElementById("rescanBtn").classList.remove("hidden");
+          await runEnhancedCardScanner(pendingImageDataUrl);
         };
         reader.readAsDataURL(file);
+      };
+
+      document.getElementById("rescanBtn").onclick = async () => {
+        if (!pendingImageDataUrl) return;
+        await runEnhancedCardScanner(pendingImageDataUrl);
       };
 
       document.getElementById("cardForm").onsubmit = async (e) => {
         e.preventDefault();
         const id = document.getElementById("editCardId").value || "c_" + Date.now();
+        const companyVal = document.getElementById("fieldCompany").value.trim();
         const card = {
           id,
-          company: document.getElementById("fieldCompany").value.trim(),
+          company: companyVal,
           firstName: document.getElementById("fieldFirstName").value.trim(),
           lastName: document.getElementById("fieldLastName").value.trim(),
           title: document.getElementById("fieldTitle").value.trim(),
@@ -1118,6 +1321,11 @@
           image: pendingImageDataUrl,
           createdAt: Date.now()
         };
+
+        if (pendingImageDataUrl && companyVal && document.getElementById("learnLogoCheckbox").checked) {
+          saveLogoReference(companyVal, pendingImageDataUrl);
+        }
+
         await saveCardToDB(card);
         document.getElementById("cardModal").classList.add("hidden");
         loadCards();
