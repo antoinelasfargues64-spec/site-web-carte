@@ -26,9 +26,10 @@
           <i data-lucide="scan-line" class="w-6 h-6"></i>
         </div>
         <h1 class="text-2xl font-bold tracking-tight">ScanCard Pro</h1>
-        <p class="text-indigo-100 text-sm mt-1">Compte partagé local (PC & Téléphone)</p>
+        <p class="text-indigo-100 text-sm mt-1">Classement auto & Synchronisation téléphone</p>
       </div>
 
+      <!-- Onglets -->
       <div class="flex border-b border-slate-200">
         <button type="button" id="tabLogin" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600">
           Connexion
@@ -87,14 +88,9 @@
           </button>
         </form>
 
-        <div class="mt-5 text-center space-y-1">
-          <p id="serverStatusText" class="text-[11px] text-slate-400 font-medium">
-            Vérification du serveur local...
-          </p>
-          <button type="button" id="retryHealthBtn" class="text-[11px] text-indigo-600 hover:underline">
-            Re-tester la connexion serveur
-          </button>
-        </div>
+        <p class="text-[11px] text-slate-400 text-center mt-5">
+          Vos identifiants sont chiffrés localement (SHA-256) et vos cartes sont cloisonnées par compte.
+        </p>
       </div>
     </div>
   </div>
@@ -241,7 +237,7 @@
             Zone de danger
           </p>
           <p class="text-xs text-red-700/90">
-            La suppression de votre compte effacera définitivement vos identifiants ainsi que toutes vos cartes de visite enregistrées.
+            La suppression de votre compte effacera définitivement vos identifiants ainsi que toutes vos cartes de visite enregistrées sur cet appareil.
           </p>
           <button type="button" id="confirmDeleteAccountBtn"
             class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5">
@@ -400,112 +396,21 @@
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl"></div>
 
   <script>
+    // ===================== ÉTAT GLOBAL =====================
     let currentUser = null;
+    let db = null;
     let cards = [];
     let selectedFolder = "ALL";
     let authMode = "login";
     let currentQrCard = null;
     let pendingImageDataUrl = "";
-    let serverAvailable = false;
 
-    const TOKEN_KEY = "scancard_local_token_v1";
-    const LOCAL_USERS_KEY = "scancard_fallback_users_v1";
-    const LOCAL_CARDS_PREFIX = "scancard_fallback_cards_";
+    const USERS_KEY = "scancard_users_v1";
+    const SESSION_KEY = "scancard_session_v1";
 
-    function getToken() {
-      return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
-    }
-
-    function getLocalUsers() {
-      try { return JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || "{}"); } catch { return {}; }
-    }
-
-    function saveLocalUsers(users) {
-      localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
-    }
-
-    function getLocalCards(uid) {
-      try { return JSON.parse(localStorage.getItem(LOCAL_CARDS_PREFIX + uid) || "[]"); } catch { return []; }
-    }
-
-    function saveLocalCards(uid, list) {
-      localStorage.setItem(LOCAL_CARDS_PREFIX + uid, JSON.stringify(list));
-    }
-
-    async function sha256(text) {
-      if (window.crypto && window.crypto.subtle) {
-        const data = new TextEncoder().encode(text);
-        const buf = await crypto.subtle.digest("SHA-256", data);
-        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-      }
-      // Repli simple si contexte non-HTTPS sur un ancien navigateur
-      let h = 2166136261;
-      for (let i = 0; i < text.length; i++) {
-        h ^= text.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-      }
-      return (h >>> 0).toString(16);
-    }
-
-    async function checkServerHealth() {
-      const el = document.getElementById("serverStatusText");
-      if (window.location.protocol === "file:") {
-        serverAvailable = false;
-        el.textContent = "Fichier ouvert en local (file://) — mode autonome actif.";
-        el.className = "text-[11px] text-amber-600 text-center mt-5 font-medium";
-        return false;
-      }
-
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 2500);
-        const res = await fetch("/api/health", { cache: "no-store", signal: controller.signal });
-        clearTimeout(timer);
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) {
-          serverAvailable = true;
-          el.textContent = "Serveur local connecté (data.json partagé PC & Téléphone).";
-          el.className = "text-[11px] text-emerald-600 text-center mt-5 font-medium";
-          return true;
-        }
-      } catch {}
-
-      serverAvailable = false;
-      el.textContent = "Mode autonome actif (connexion & cartes enregistrées dans le navigateur).";
-      el.className = "text-[11px] text-amber-600 text-center mt-5 font-medium";
-      return false;
-    }
-
-    async function apiFetch(url, options = {}) {
-      const token = getToken();
-      const headers = {
-        "Content-Type": "application/json",
-        ...(options.headers || {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      };
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
-      try {
-        const res = await fetch(url, { ...options, headers, signal: controller.signal });
-        clearTimeout(timer);
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const err = new Error(data.error || `Erreur (HTTP ${res.status})`);
-          err.status = res.status;
-          throw err;
-        }
-        return data;
-      } catch (err) {
-        clearTimeout(timer);
-        if (err.name === "AbortError") {
-          const netErr = new Error("Délai dépassé : le serveur local ne répond pas.");
-          netErr.isNetworkError = true;
-          throw netErr;
-        }
-        if (!err.status) {
-          err.isNetworkError = true;
-        }
-        throw err;
+    function safeCreateIcons() {
+      if (typeof lucide !== "undefined" && lucide.createIcons) {
+        lucide.createIcons();
       }
     }
 
@@ -525,6 +430,29 @@
         .replace(/^_|_$/g, "") || "Inconnu";
     }
 
+    async function sha256(text) {
+      if (window.crypto && window.crypto.subtle) {
+        const data = new TextEncoder().encode(text);
+        const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    // ===================== AUTHENTIFICATION LOCALE =====================
+    function getUsers() {
+      try { return JSON.parse(localStorage.getItem(USERS_KEY) || "{}"); } catch { return {}; }
+    }
+
+    function saveUsers(users) {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    }
+
     function getSyncKey() {
       return `scancard_sync_${currentUser.uid}`;
     }
@@ -536,8 +464,8 @@
     function setAuthMode(mode) {
       authMode = mode;
       const isReg = mode === "register";
-      document.getElementById("tabLogin").className = `flex-1 py-3 text-sm font-semibold border-b-2 ${!isReg ? "text-indigo-600 border-indigo-600" : "text-slate-500 border-transparent"}`;
-      document.getElementById("tabRegister").className = `flex-1 py-3 text-sm font-semibold border-b-2 ${isReg ? "text-indigo-600 border-indigo-600" : "text-slate-500 border-transparent"}`;
+      document.getElementById("tabLogin").className = `flex-1 py-3 text-sm font-semibold border-b-2 ${!isReg ? "text-indigo-600 border-indigo-600" : "text-slate-500 border-transparent hover:text-slate-700"}`;
+      document.getElementById("tabRegister").className = `flex-1 py-3 text-sm font-semibold border-b-2 ${isReg ? "text-indigo-600 border-indigo-600" : "text-slate-500 border-transparent hover:text-slate-700"}`;
       document.getElementById("nameField").classList.toggle("hidden", !isReg);
       document.getElementById("pwdStrengthBox").classList.toggle("hidden", !isReg);
       document.getElementById("loginOptions").classList.toggle("hidden", isReg);
@@ -580,72 +508,30 @@
         return showAuthAlert("Le mot de passe doit contenir au moins 6 caractères.");
       }
 
-      const submitBtn = document.getElementById("authSubmitBtn");
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Traitement en cours...";
+      const users = getUsers();
+      const hash = await sha256(password);
 
-      try {
-        if (serverAvailable) {
-          try {
-            const endpoint = authMode === "register" ? "/api/register" : "/api/login";
-            const payload = authMode === "register" ? { email, password, name } : { email, password };
-            const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
-
-            localStorage.removeItem(TOKEN_KEY);
-            sessionStorage.removeItem(TOKEN_KEY);
-            if (remember) localStorage.setItem(TOKEN_KEY, data.token);
-            else sessionStorage.setItem(TOKEN_KEY, data.token);
-
-            startSession(data.user);
-            return;
-          } catch (err) {
-            if (!err.isNetworkError && err.status !== 404 && err.status !== 405) {
-              showAuthAlert(err.message);
-              return;
-            }
-            serverAvailable = false;
-            await checkServerHealth();
-          }
-        }
-
-        // Mode autonome local (fonctionne toujours même sans serveur)
-        const users = getLocalUsers();
-        const hash = await sha256(password);
-        if (authMode === "register") {
-          if (users[email]) {
-            showAuthAlert("Un compte existe déjà avec cet e-mail.");
-            return;
-          }
-          const uid = "local_" + Date.now();
-          users[email] = { uid, email, name: name || email.split("@")[0], hash };
-          saveLocalUsers(users);
-          const token = "localtok:" + email;
-          localStorage.removeItem(TOKEN_KEY);
-          sessionStorage.removeItem(TOKEN_KEY);
-          if (remember) localStorage.setItem(TOKEN_KEY, token);
-          else sessionStorage.setItem(TOKEN_KEY, token);
-          startSession({ uid, email, name: users[email].name });
-        } else {
-          const user = users[email];
-          if (!user || user.hash !== hash) {
-            showAuthAlert("E-mail ou mot de passe incorrect.");
-            return;
-          }
-          const token = "localtok:" + email;
-          localStorage.removeItem(TOKEN_KEY);
-          sessionStorage.removeItem(TOKEN_KEY);
-          if (remember) localStorage.setItem(TOKEN_KEY, token);
-          else sessionStorage.setItem(TOKEN_KEY, token);
-          startSession({ uid: user.uid, email: user.email, name: user.name });
-        }
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = authMode === "register" ? "Créer mon compte" : "Se connecter";
+      if (authMode === "register") {
+        if (users[email]) return showAuthAlert("Un compte existe déjà avec cet e-mail.");
+        const uid = "u_" + Date.now();
+        users[email] = { uid, email, name: name || email.split("@")[0], hash };
+        saveUsers(users);
+        startSession(users[email], remember);
+      } else {
+        const user = users[email];
+        if (!user || user.hash !== hash) return showAuthAlert("E-mail ou mot de passe incorrect.");
+        startSession(user, remember);
       }
     }
 
-    function startSession(user) {
+    function startSession(user, remember = true) {
       currentUser = user;
+      const sessionData = JSON.stringify({ uid: user.uid, email: user.email, name: user.name });
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      if (remember) localStorage.setItem(SESSION_KEY, sessionData);
+      else sessionStorage.setItem(SESSION_KEY, sessionData);
+
       document.getElementById("authScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
       document.getElementById("userAvatar").textContent = (user.name || user.email || "U").slice(0, 2).toUpperCase();
@@ -654,12 +540,12 @@
       document.getElementById("modalUserName").textContent = user.name || "Utilisateur";
       document.getElementById("modalUserEmail").textContent = user.email || "";
       updateHeaderSyncBadge();
-      loadCards();
+      openUserDB(user.uid);
     }
 
     function logout() {
-      localStorage.removeItem(TOKEN_KEY);
-      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
       currentUser = null;
       cards = [];
       document.getElementById("optionsDropdown").classList.add("hidden");
@@ -669,76 +555,69 @@
       document.getElementById("authForm").reset();
     }
 
-    async function handleDeleteAccount() {
+    function handleDeleteAccount() {
+      if (!currentUser) return;
       const ok = confirm("Voulez-vous vraiment supprimer définitivement votre compte et toutes vos cartes de visite ?");
       if (!ok) return;
-      try {
-        if (serverAvailable && !getToken().startsWith("localtok:")) {
-          await apiFetch("/api/account", { method: "DELETE" });
-        } else if (currentUser) {
-          const users = getLocalUsers();
-          delete users[currentUser.email];
-          saveLocalUsers(users);
-          localStorage.removeItem(LOCAL_CARDS_PREFIX + currentUser.uid);
-        }
-        if (currentUser && currentUser.uid) {
-          localStorage.removeItem(`scancard_sync_${currentUser.uid}`);
-        }
-        logout();
-        showAuthAlert("Votre compte et toutes vos données ont été supprimés.", false);
-      } catch (err) {
-        showToast(err.message || "Erreur lors de la suppression du compte", true);
-      }
-    }
 
-    async function loadCards() {
-      if (!currentUser) return;
-      if (serverAvailable && !getToken().startsWith("localtok:")) {
+      const users = getUsers();
+      delete users[currentUser.email];
+      saveUsers(users);
+      localStorage.removeItem(`scancard_sync_${currentUser.uid}`);
+
+      if (db) {
         try {
-          const data = await apiFetch("/api/cards");
-          cards = (data.cards || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          renderApp();
-          return;
-        } catch (err) {
-          if (err.status === 401) {
-            logout();
-            return;
-          }
-        }
+          const tx = db.transaction("cards", "readwrite");
+          tx.objectStore("cards").clear();
+        } catch {}
       }
-      cards = getLocalCards(currentUser.uid).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      renderApp();
+
+      logout();
+      showAuthAlert("Votre compte et vos données ont été supprimés.", false);
     }
 
-    async function saveCardToDB(card) {
-      if (serverAvailable && !getToken().startsWith("localtok:")) {
-        try {
-          await apiFetch("/api/cards", { method: "POST", body: JSON.stringify(card) });
-          return;
-        } catch (err) {
-          if (!err.isNetworkError && err.status !== 401) throw err;
+    // ===================== BASE INTERNE INDEXEDDB =====================
+    function openUserDB(uid) {
+      const req = indexedDB.open(`ScanCardProDB_${uid}`, 1);
+      req.onupgradeneeded = (e) => {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains("cards")) {
+          database.createObjectStore("cards", { keyPath: "id" });
         }
-      }
-      const list = getLocalCards(currentUser.uid);
-      const idx = list.findIndex(c => c.id === card.id);
-      if (idx >= 0) list[idx] = card;
-      else list.unshift(card);
-      saveLocalCards(currentUser.uid, list);
+      };
+      req.onsuccess = (e) => {
+        db = e.target.result;
+        loadCards();
+      };
     }
 
-    async function deleteCardFromDB(id) {
-      if (serverAvailable && !getToken().startsWith("localtok:")) {
-        try {
-          await apiFetch(`/api/cards/${encodeURIComponent(id)}`, { method: "DELETE" });
-          return;
-        } catch (err) {
-          if (!err.isNetworkError && err.status !== 401) throw err;
-        }
-      }
-      const list = getLocalCards(currentUser.uid).filter(c => c.id !== id);
-      saveLocalCards(currentUser.uid, list);
+    function loadCards() {
+      if (!db) return;
+      const tx = db.transaction("cards", "readonly");
+      const req = tx.objectStore("cards").getAll();
+      req.onsuccess = () => {
+        cards = (req.result || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderApp();
+      };
     }
 
+    function saveCardToDB(card) {
+      return new Promise((resolve) => {
+        const tx = db.transaction("cards", "readwrite");
+        tx.objectStore("cards").put(card);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    function deleteCardFromDB(id) {
+      return new Promise((resolve) => {
+        const tx = db.transaction("cards", "readwrite");
+        tx.objectStore("cards").delete(id);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    // ===================== VCARD & QR CODE =====================
     function generateFullVCard(card) {
       const lines = [
         "BEGIN:VCARD",
@@ -810,6 +689,7 @@
       document.getElementById("qrModal").classList.remove("hidden");
     }
 
+    // ===================== SYNCHRONISATION TÉLÉPHONE =====================
     function updateHeaderSyncBadge() {
       const s = getSyncSettings();
       const dot = document.getElementById("syncDot");
@@ -854,6 +734,7 @@
       }
     }
 
+    // ===================== RENDU DE L'INTERFACE =====================
     function renderApp() {
       const query = document.getElementById("searchInput").value.trim().toLowerCase();
       const companies = {};
@@ -954,9 +835,10 @@
         });
       }
 
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
+    // ===================== MODALES & ACTIONS =====================
     function openAddModal() {
       document.getElementById("modalTitle").textContent = "Nouvelle carte de visite";
       document.getElementById("cardForm").reset();
@@ -1024,16 +906,11 @@
       showToast("Archive ZIP téléchargée !");
     }
 
-    document.addEventListener("DOMContentLoaded", async () => {
-      lucide.createIcons();
-      await checkServerHealth();
+    // ===================== INITIALISATION =====================
+    document.addEventListener("DOMContentLoaded", () => {
+      safeCreateIcons();
 
-      document.getElementById("retryHealthBtn").onclick = async () => {
-        const ok = await checkServerHealth();
-        showToast(ok ? "Serveur local connecté !" : "Mode autonome actif.");
-      };
-
-      // Auth
+      // Authentification
       document.getElementById("tabLogin").onclick = () => setAuthMode("login");
       document.getElementById("tabRegister").onclick = () => setAuthMode("register");
       document.getElementById("authForm").onsubmit = handleAuthSubmit;
@@ -1043,9 +920,7 @@
         p.type = p.type === "password" ? "text" : "password";
       };
       document.getElementById("forgotPwdBtn").onclick = () => {
-        showAuthAlert(serverAvailable
-          ? "Les comptes sont enregistrés dans data.json sur votre serveur local."
-          : "En mode autonome, vos identifiants sont enregistrés dans ce navigateur.", false);
+        showAuthAlert("En mode local, créez un nouveau compte ou connectez-vous avec votre mot de passe enregistré.", false);
       };
 
       // Menu Options utilisateur
@@ -1075,7 +950,7 @@
       };
       document.getElementById("confirmDeleteAccountBtn").onclick = handleDeleteAccount;
 
-      // App actions
+      // Actions principales
       document.getElementById("addCardBtn").onclick = openAddModal;
       document.getElementById("emptyAddBtn").onclick = openAddModal;
       document.getElementById("addSampleBtn").onclick = addSampleCard;
@@ -1089,6 +964,7 @@
         showToast("Fichier global .vcf prêt pour votre téléphone !");
       };
 
+      // Modale Carte
       document.getElementById("closeCardModal").onclick = () => document.getElementById("cardModal").classList.add("hidden");
       document.getElementById("cancelCardBtn").onclick = () => document.getElementById("cardModal").classList.add("hidden");
       document.getElementById("cardImageInput").onchange = (e) => {
@@ -1103,7 +979,6 @@
         };
         reader.readAsDataURL(file);
       };
-
       document.getElementById("cardForm").onsubmit = async (e) => {
         e.preventDefault();
         const id = document.getElementById("editCardId").value || "c_" + Date.now();
@@ -1129,9 +1004,11 @@
         if (s.webhookUrl) syncCardToWebhook("upsert", card);
       };
 
+      // Modale QR Code
       document.getElementById("closeQrModal").onclick = () => document.getElementById("qrModal").classList.add("hidden");
       document.getElementById("qrDownloadVcfBtn").onclick = () => { if (currentQrCard) downloadVCard(currentQrCard); };
 
+      // Modale Sync Téléphone
       document.getElementById("openSyncBtn").onclick = () => {
         const s = getSyncSettings();
         document.getElementById("syncAutoVcf").checked = !!s.autoVcf;
@@ -1160,21 +1037,13 @@
         }
       };
 
-      // Restauration automatique de session
-      const tok = getToken();
-      if (tok) {
-        if (tok.startsWith("localtok:")) {
-          const email = tok.replace("localtok:", "");
-          const users = getLocalUsers();
-          if (users[email]) startSession({ uid: users[email].uid, email, name: users[email].name });
-          else logout();
-        } else if (serverAvailable) {
-          try {
-            const me = await apiFetch("/api/me");
-            startSession(me.user);
-          } catch {
-            logout();
-          }
+      // Auto-restauration session
+      const saved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+      if (saved) {
+        try {
+          startSession(JSON.parse(saved), !!localStorage.getItem(SESSION_KEY));
+        } catch {
+          logout();
         }
       }
     });
