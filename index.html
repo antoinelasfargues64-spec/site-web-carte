@@ -30,10 +30,10 @@
       </div>
 
       <div class="flex border-b border-slate-200">
-        <button id="tabLogin" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600">
+        <button type="button" id="tabLogin" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600">
           Connexion
         </button>
-        <button id="tabRegister" class="flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-700">
+        <button type="button" id="tabRegister" class="flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-700">
           Créer un compte
         </button>
       </div>
@@ -87,9 +87,14 @@
           </button>
         </form>
 
-        <p class="text-[11px] text-slate-400 text-center mt-5">
-          Comptes et cartes enregistrés dans <code>data.json</code> sur votre serveur local.
-        </p>
+        <div class="mt-5 text-center space-y-1">
+          <p id="serverStatusText" class="text-[11px] text-slate-400 font-medium">
+            Vérification du serveur local...
+          </p>
+          <button type="button" id="retryHealthBtn" class="text-[11px] text-indigo-600 hover:underline">
+            Re-tester la connexion serveur
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -109,26 +114,26 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button id="openSyncBtn"
+          <button type="button" id="openSyncBtn"
             class="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 transition">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
             <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
             <span id="syncBtnLabel">Sync Téléphone</span>
           </button>
 
-          <button id="exportAllVcfBtn"
+          <button type="button" id="exportAllVcfBtn"
             class="px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center gap-1.5 transition">
             <i data-lucide="contact" class="w-3.5 h-3.5"></i>
             Tout vers Tél (.vcf)
           </button>
 
-          <button id="exportZipBtn"
+          <button type="button" id="exportZipBtn"
             class="px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 flex items-center gap-1.5 transition">
             <i data-lucide="folder-archive" class="w-3.5 h-3.5"></i>
             Export ZIP
           </button>
 
-          <button id="addCardBtn"
+          <button type="button" id="addCardBtn"
             class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 shadow-sm transition">
             <i data-lucide="plus" class="w-4 h-4"></i>
             Scanner / Ajouter
@@ -136,7 +141,7 @@
 
           <!-- MENU OPTIONS UTILISATEUR -->
           <div class="relative pl-2 ml-1 border-l border-slate-200 flex items-center gap-1.5">
-            <button id="optionsMenuBtn" title="Options du compte"
+            <button type="button" id="optionsMenuBtn" title="Options du compte"
               class="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-slate-100 transition">
               <div id="userAvatar" class="w-8 h-8 rounded-full bg-slate-800 text-white text-xs font-bold flex items-center justify-center">U</div>
               <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500"></i>
@@ -147,16 +152,16 @@
                 <p id="dropdownUserName" class="text-xs font-bold text-slate-900 truncate">Utilisateur</p>
                 <p id="dropdownUserEmail" class="text-[11px] text-slate-500 truncate">compte@local</p>
               </div>
-              <button id="menuOptionsModalBtn" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+              <button type="button" id="menuOptionsModalBtn" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
                 <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
                 Options du compte
               </button>
-              <button id="menuLogoutBtn" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+              <button type="button" id="menuLogoutBtn" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
                 <i data-lucide="log-out" class="w-4 h-4 text-slate-400"></i>
                 Se déconnecter
               </button>
               <div class="my-1 border-t border-slate-100"></div>
-              <button id="menuDeleteAccountBtn" class="w-full px-3.5 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2">
+              <button type="button" id="menuDeleteAccountBtn" class="w-full px-3.5 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                 Supprimer mon compte
               </button>
@@ -171,7 +176,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sticky top-20">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Dossiers Entreprises</h2>
-            <button id="addSampleBtn" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Exemple</button>
+            <button type="button" id="addSampleBtn" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Exemple</button>
           </div>
           <div id="foldersList" class="space-y-1 max-h-[60vh] overflow-y-auto"></div>
         </div>
@@ -198,10 +203,10 @@
           <h3 class="text-base font-bold text-slate-800">Aucune carte dans ce dossier</h3>
           <p class="text-sm text-slate-500 mt-1 mb-4">Scannez une carte de visite ou ajoutez un exemple pour tester le classement automatique.</p>
           <div class="flex flex-wrap justify-center gap-2">
-            <button id="emptyAddBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg">
+            <button type="button" id="emptyAddBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg">
               Scanner / Ajouter une carte
             </button>
-            <button id="emptySampleBtn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">
+            <button type="button" id="emptySampleBtn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">
               Charger une carte d'exemple
             </button>
           </div>
@@ -218,7 +223,7 @@
           <i data-lucide="settings" class="w-5 h-5 text-indigo-600"></i>
           Options du compte
         </h3>
-        <button id="closeAccountOptionsModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+        <button type="button" id="closeAccountOptionsModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -238,7 +243,7 @@
           <p class="text-xs text-red-700/90">
             La suppression de votre compte effacera définitivement vos identifiants ainsi que toutes vos cartes de visite enregistrées.
           </p>
-          <button id="confirmDeleteAccountBtn"
+          <button type="button" id="confirmDeleteAccountBtn"
             class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
             Supprimer définitivement mon compte
@@ -253,7 +258,7 @@
     <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl fade-in">
       <div class="p-5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
         <h3 id="modalTitle" class="text-base font-bold text-slate-900">Nouvelle carte de visite</h3>
-        <button id="closeCardModal" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+        <button type="button" id="closeCardModal" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -330,7 +335,7 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl fade-in">
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-base font-bold text-slate-900">Scanner avec le téléphone</h3>
-        <button id="closeQrModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+        <button type="button" id="closeQrModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -342,7 +347,7 @@
       <p class="text-[11px] text-slate-500 mt-3 mb-4">
         Ouvrez l'appareil photo de votre iPhone ou Android et visez ce QR Code pour enregistrer le contact directement.
       </p>
-      <button id="qrDownloadVcfBtn" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5">
+      <button type="button" id="qrDownloadVcfBtn" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5">
         <i data-lucide="download" class="w-4 h-4"></i>
         Télécharger la fiche (.vcf)
       </button>
@@ -357,7 +362,7 @@
           <i data-lucide="smartphone" class="w-5 h-5 text-indigo-600"></i>
           Synchronisation Téléphone
         </h3>
-        <button id="closeSyncModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+        <button type="button" id="closeSyncModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -384,7 +389,7 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button id="saveSyncBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg">
+          <button type="button" id="saveSyncBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg">
             Enregistrer les réglages
           </button>
         </div>
@@ -401,11 +406,74 @@
     let authMode = "login";
     let currentQrCard = null;
     let pendingImageDataUrl = "";
+    let serverAvailable = false;
 
     const TOKEN_KEY = "scancard_local_token_v1";
+    const LOCAL_USERS_KEY = "scancard_fallback_users_v1";
+    const LOCAL_CARDS_PREFIX = "scancard_fallback_cards_";
 
     function getToken() {
       return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    function getLocalUsers() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || "{}"); } catch { return {}; }
+    }
+
+    function saveLocalUsers(users) {
+      localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
+    }
+
+    function getLocalCards(uid) {
+      try { return JSON.parse(localStorage.getItem(LOCAL_CARDS_PREFIX + uid) || "[]"); } catch { return []; }
+    }
+
+    function saveLocalCards(uid, list) {
+      localStorage.setItem(LOCAL_CARDS_PREFIX + uid, JSON.stringify(list));
+    }
+
+    async function sha256(text) {
+      if (window.crypto && window.crypto.subtle) {
+        const data = new TextEncoder().encode(text);
+        const buf = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      // Repli simple si contexte non-HTTPS sur un ancien navigateur
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    async function checkServerHealth() {
+      const el = document.getElementById("serverStatusText");
+      if (window.location.protocol === "file:") {
+        serverAvailable = false;
+        el.textContent = "Fichier ouvert en local (file://) — mode autonome actif.";
+        el.className = "text-[11px] text-amber-600 text-center mt-5 font-medium";
+        return false;
+      }
+
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2500);
+        const res = await fetch("/api/health", { cache: "no-store", signal: controller.signal });
+        clearTimeout(timer);
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          serverAvailable = true;
+          el.textContent = "Serveur local connecté (data.json partagé PC & Téléphone).";
+          el.className = "text-[11px] text-emerald-600 text-center mt-5 font-medium";
+          return true;
+        }
+      } catch {}
+
+      serverAvailable = false;
+      el.textContent = "Mode autonome actif (connexion & cartes enregistrées dans le navigateur).";
+      el.className = "text-[11px] text-amber-600 text-center mt-5 font-medium";
+      return false;
     }
 
     async function apiFetch(url, options = {}) {
@@ -415,10 +483,30 @@
         ...(options.headers || {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       };
-      const res = await fetch(url, { ...options, headers });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Erreur serveur");
-      return data;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const res = await fetch(url, { ...options, headers, signal: controller.signal });
+        clearTimeout(timer);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(data.error || `Erreur (HTTP ${res.status})`);
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      } catch (err) {
+        clearTimeout(timer);
+        if (err.name === "AbortError") {
+          const netErr = new Error("Délai dépassé : le serveur local ne répond pas.");
+          netErr.isNetworkError = true;
+          throw netErr;
+        }
+        if (!err.status) {
+          err.isNetworkError = true;
+        }
+        throw err;
+      }
     }
 
     function showToast(msg, isError = false) {
@@ -485,19 +573,74 @@
       const name = document.getElementById("authName").value.trim();
       const remember = document.getElementById("rememberMe").checked;
 
+      if (!email || !email.includes("@")) {
+        return showAuthAlert("Veuillez saisir une adresse e-mail valide.");
+      }
+      if (password.length < 6) {
+        return showAuthAlert("Le mot de passe doit contenir au moins 6 caractères.");
+      }
+
+      const submitBtn = document.getElementById("authSubmitBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Traitement en cours...";
+
       try {
-        const endpoint = authMode === "register" ? "/api/register" : "/api/login";
-        const payload = authMode === "register" ? { email, password, name } : { email, password };
-        const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
+        if (serverAvailable) {
+          try {
+            const endpoint = authMode === "register" ? "/api/register" : "/api/login";
+            const payload = authMode === "register" ? { email, password, name } : { email, password };
+            const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
 
-        localStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(TOKEN_KEY);
-        if (remember) localStorage.setItem(TOKEN_KEY, data.token);
-        else sessionStorage.setItem(TOKEN_KEY, data.token);
+            localStorage.removeItem(TOKEN_KEY);
+            sessionStorage.removeItem(TOKEN_KEY);
+            if (remember) localStorage.setItem(TOKEN_KEY, data.token);
+            else sessionStorage.setItem(TOKEN_KEY, data.token);
 
-        startSession(data.user);
-      } catch (err) {
-        showAuthAlert(err.message);
+            startSession(data.user);
+            return;
+          } catch (err) {
+            if (!err.isNetworkError && err.status !== 404 && err.status !== 405) {
+              showAuthAlert(err.message);
+              return;
+            }
+            serverAvailable = false;
+            await checkServerHealth();
+          }
+        }
+
+        // Mode autonome local (fonctionne toujours même sans serveur)
+        const users = getLocalUsers();
+        const hash = await sha256(password);
+        if (authMode === "register") {
+          if (users[email]) {
+            showAuthAlert("Un compte existe déjà avec cet e-mail.");
+            return;
+          }
+          const uid = "local_" + Date.now();
+          users[email] = { uid, email, name: name || email.split("@")[0], hash };
+          saveLocalUsers(users);
+          const token = "localtok:" + email;
+          localStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(TOKEN_KEY);
+          if (remember) localStorage.setItem(TOKEN_KEY, token);
+          else sessionStorage.setItem(TOKEN_KEY, token);
+          startSession({ uid, email, name: users[email].name });
+        } else {
+          const user = users[email];
+          if (!user || user.hash !== hash) {
+            showAuthAlert("E-mail ou mot de passe incorrect.");
+            return;
+          }
+          const token = "localtok:" + email;
+          localStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(TOKEN_KEY);
+          if (remember) localStorage.setItem(TOKEN_KEY, token);
+          else sessionStorage.setItem(TOKEN_KEY, token);
+          startSession({ uid: user.uid, email: user.email, name: user.name });
+        }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = authMode === "register" ? "Créer mon compte" : "Se connecter";
       }
     }
 
@@ -530,7 +673,14 @@
       const ok = confirm("Voulez-vous vraiment supprimer définitivement votre compte et toutes vos cartes de visite ?");
       if (!ok) return;
       try {
-        await apiFetch("/api/account", { method: "DELETE" });
+        if (serverAvailable && !getToken().startsWith("localtok:")) {
+          await apiFetch("/api/account", { method: "DELETE" });
+        } else if (currentUser) {
+          const users = getLocalUsers();
+          delete users[currentUser.email];
+          saveLocalUsers(users);
+          localStorage.removeItem(LOCAL_CARDS_PREFIX + currentUser.uid);
+        }
         if (currentUser && currentUser.uid) {
           localStorage.removeItem(`scancard_sync_${currentUser.uid}`);
         }
@@ -542,21 +692,51 @@
     }
 
     async function loadCards() {
-      try {
-        const data = await apiFetch("/api/cards");
-        cards = (data.cards || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        renderApp();
-      } catch {
-        logout();
+      if (!currentUser) return;
+      if (serverAvailable && !getToken().startsWith("localtok:")) {
+        try {
+          const data = await apiFetch("/api/cards");
+          cards = (data.cards || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          renderApp();
+          return;
+        } catch (err) {
+          if (err.status === 401) {
+            logout();
+            return;
+          }
+        }
       }
+      cards = getLocalCards(currentUser.uid).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      renderApp();
     }
 
     async function saveCardToDB(card) {
-      await apiFetch("/api/cards", { method: "POST", body: JSON.stringify(card) });
+      if (serverAvailable && !getToken().startsWith("localtok:")) {
+        try {
+          await apiFetch("/api/cards", { method: "POST", body: JSON.stringify(card) });
+          return;
+        } catch (err) {
+          if (!err.isNetworkError && err.status !== 401) throw err;
+        }
+      }
+      const list = getLocalCards(currentUser.uid);
+      const idx = list.findIndex(c => c.id === card.id);
+      if (idx >= 0) list[idx] = card;
+      else list.unshift(card);
+      saveLocalCards(currentUser.uid, list);
     }
 
     async function deleteCardFromDB(id) {
-      await apiFetch(`/api/cards/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (serverAvailable && !getToken().startsWith("localtok:")) {
+        try {
+          await apiFetch(`/api/cards/${encodeURIComponent(id)}`, { method: "DELETE" });
+          return;
+        } catch (err) {
+          if (!err.isNetworkError && err.status !== 401) throw err;
+        }
+      }
+      const list = getLocalCards(currentUser.uid).filter(c => c.id !== id);
+      saveLocalCards(currentUser.uid, list);
     }
 
     function generateFullVCard(card) {
@@ -690,6 +870,7 @@
       foldersEl.innerHTML = "";
 
       const allBtn = document.createElement("button");
+      allBtn.type = "button";
       allBtn.className = `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition ${selectedFolder === "ALL" ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-100"}`;
       allBtn.innerHTML = `<span class="flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4"></i>Toutes les cartes</span><span class="px-1.5 py-0.5 rounded bg-white text-[11px] border border-slate-200">${cards.length}</span>`;
       allBtn.onclick = () => { selectedFolder = "ALL"; renderApp(); };
@@ -697,6 +878,7 @@
 
       companyNames.forEach(name => {
         const btn = document.createElement("button");
+        btn.type = "button";
         const active = selectedFolder === name;
         btn.className = `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${active ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-700 hover:bg-slate-100"}`;
         btn.innerHTML = `<span class="flex items-center gap-2 truncate"><i data-lucide="folder" class="w-4 h-4 shrink-0 text-amber-500"></i><span class="truncate">${name}</span></span><span class="px-1.5 py-0.5 rounded bg-white text-[11px] border border-slate-200">${companies[name]}</span>`;
@@ -741,16 +923,16 @@
                 ${card.email ? `<div class="flex items-center gap-1.5 truncate"><i data-lucide="mail" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><a href="mailto:${card.email}" class="hover:text-indigo-600 truncate">${card.email}</a></div>` : ""}
               </div>
               <div class="flex items-center gap-1.5 pt-3 border-t border-slate-100">
-                <button data-qr="${card.id}" class="flex-1 py-1.5 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1">
+                <button type="button" data-qr="${card.id}" class="flex-1 py-1.5 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1">
                   <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR
                 </button>
-                <button data-vcf="${card.id}" class="flex-1 py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1">
+                <button type="button" data-vcf="${card.id}" class="flex-1 py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1">
                   <i data-lucide="download" class="w-3.5 h-3.5"></i> .vcf
                 </button>
-                <button data-edit="${card.id}" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-lg" title="Modifier">
+                <button type="button" data-edit="${card.id}" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-lg" title="Modifier">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                 </button>
-                <button data-del="${card.id}" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Supprimer">
+                <button type="button" data-del="${card.id}" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Supprimer">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
@@ -844,6 +1026,12 @@
 
     document.addEventListener("DOMContentLoaded", async () => {
       lucide.createIcons();
+      await checkServerHealth();
+
+      document.getElementById("retryHealthBtn").onclick = async () => {
+        const ok = await checkServerHealth();
+        showToast(ok ? "Serveur local connecté !" : "Mode autonome actif.");
+      };
 
       // Auth
       document.getElementById("tabLogin").onclick = () => setAuthMode("login");
@@ -855,7 +1043,9 @@
         p.type = p.type === "password" ? "text" : "password";
       };
       document.getElementById("forgotPwdBtn").onclick = () => {
-        showAuthAlert("Les comptes sont enregistrés dans data.json sur votre serveur local.", false);
+        showAuthAlert(serverAvailable
+          ? "Les comptes sont enregistrés dans data.json sur votre serveur local."
+          : "En mode autonome, vos identifiants sont enregistrés dans ce navigateur.", false);
       };
 
       // Menu Options utilisateur
@@ -970,12 +1160,21 @@
         }
       };
 
-      if (getToken()) {
-        try {
-          const me = await apiFetch("/api/me");
-          startSession(me.user);
-        } catch {
-          logout();
+      // Restauration automatique de session
+      const tok = getToken();
+      if (tok) {
+        if (tok.startsWith("localtok:")) {
+          const email = tok.replace("localtok:", "");
+          const users = getLocalUsers();
+          if (users[email]) startSession({ uid: users[email].uid, email, name: users[email].name });
+          else logout();
+        } else if (serverAvailable) {
+          try {
+            const me = await apiFetch("/api/me");
+            startSession(me.user);
+          } catch {
+            logout();
+          }
         }
       }
     });
