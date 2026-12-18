@@ -56,7 +56,6 @@
             border-color: #4f46e5 !important;
             background-color: #eef2ff !important;
         }
-        /* Centrage du canvas généré par qrcodejs */
         #qrCodeContainer img,
         #qrCodeContainer canvas {
             margin: 0 auto;
@@ -66,421 +65,570 @@
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
 
-    <!-- Inputs cachés pour caméra et import de fichiers -->
-    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
-    <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
-
     <!-- ===================================================================== -->
-    <!-- EN-TÊTE PRINCIPAL                                                     -->
+    <!-- ÉCRAN DE CHARGEMENT AUTHENTIFICATION                                  -->
     <!-- ===================================================================== -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div class="max-w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
-            <!-- Gauche : Menu mobile + Logo -->
-            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none shrink-0" aria-label="Ouvrir les dossiers">
-                    <i data-lucide="menu" class="w-5 h-5"></i>
-                </button>
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-                        <i data-lucide="scan-line" class="w-5 h-5"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight tracking-tight truncate">ScanCard <span class="text-indigo-600">Pro</span></h1>
-                        <p class="text-[11px] text-slate-500 hidden sm:block">Dossiers Auto • Photos • Sync Téléphone</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Droite : Bouton Sync Téléphone + Exports + Scanner/Importer -->
-            <div class="flex items-center gap-1.5 sm:gap-2">
-                <!-- Bouton Sync Téléphone avec indicateur d'état en direct -->
-                <button id="openSyncModalBtn" class="inline-flex items-center gap-2 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border transition-all bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100" title="Configurer la synchronisation automatique vers votre téléphone">
-                    <i data-lucide="smartphone" class="w-4 h-4 text-indigo-600 shrink-0"></i>
-                    <span class="hidden md:inline">Sync Téléphone</span>
-                    <span id="headerSyncStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-600">
-                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                        <span class="hidden sm:inline">Non configuré</span>
-                    </span>
-                </button>
-
-                <!-- Boutons d'export (Desktop) -->
-                <div class="hidden xl:flex items-center gap-1.5">
-                    <button id="exportAllVcfBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition-colors" title="Exporter tous les contacts dans un seul fichier vCard (.vcf) pour iOS/Android">
-                        <i data-lucide="smartphone-nfc" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Tout vers Téléphone (.vcf)</span>
-                    </button>
-                    <button id="exportZipBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors" title="Télécharger l'archive ZIP triée par dossiers d'entreprise + contacts.csv">
-                        <i data-lucide="folder-archive" class="w-4 h-4 text-indigo-600"></i>
-                        <span>ZIP</span>
-                    </button>
-                    <button id="exportCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors" title="Exporter le tableau CSV">
-                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
-                        <span>CSV</span>
-                    </button>
-                </div>
-
-                <!-- Bouton Scanner (Caméra) -->
-                <button id="scanCameraBtn" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all active:scale-[0.98]">
-                    <i data-lucide="camera" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Scanner</span>
-                </button>
-
-                <!-- Bouton Importer -->
-                <button id="importFileBtn" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-all active:scale-[0.98]">
-                    <i data-lucide="upload" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Importer</span>
-                </button>
-            </div>
+    <div id="authLoadingScreen" class="fixed inset-0 z-[100] bg-slate-50 flex flex-col items-center justify-center p-6">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md mb-4">
+            <i data-lucide="scan-line" class="w-6 h-6"></i>
         </div>
-    </header>
-
-    <!-- ===================================================================== -->
-    <!-- CONTENEUR PRINCIPAL (SIDEBAR + CONTENU)                               -->
-    <!-- ===================================================================== -->
-    <div class="flex-1 flex relative max-w-full">
-
-        <!-- Overlay mobile pour la barre latérale -->
-        <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 hidden lg:hidden transition-opacity"></div>
-
-        <!-- Barre latérale : Arborescence des dossiers par Entreprise -->
-        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16">
-            <div class="p-4 border-b border-slate-100 flex items-center justify-between lg:hidden">
-                <span class="font-semibold text-slate-800">Dossiers & Exports</span>
-                <button id="closeSidebarBtn" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <!-- Liste des dossiers -->
-            <div class="p-3 flex-1 overflow-y-auto">
-                <div class="px-2 mb-2 flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dossiers Entreprises</span>
-                    <span id="folderCountBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
-                </div>
-                <nav id="folderList" class="space-y-1">
-                    <!-- Rempli dynamiquement -->
-                </nav>
-            </div>
-
-            <!-- Actions d'export (Mobile/Tablette) + Exemple + Stockage -->
-            <div class="p-4 border-t border-slate-100 bg-slate-50/70 space-y-2.5">
-                <div class="space-y-2 xl:hidden">
-                    <button id="exportAllVcfBtnMobile" class="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100">
-                        <i data-lucide="smartphone-nfc" class="w-3.5 h-3.5 text-emerald-600"></i>
-                        <span>Tout exporter vers Téléphone (.vcf)</span>
-                    </button>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button id="exportZipBtnMobile" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
-                            <i data-lucide="folder-archive" class="w-3.5 h-3.5 text-indigo-600"></i>
-                            <span>Export ZIP</span>
-                        </button>
-                        <button id="exportCsvBtnMobile" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
-                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
-                            <span>Export CSV</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
-                    <span class="flex items-center gap-1.5">
-                        <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-indigo-500"></i>
-                        IndexedDB Local
-                    </span>
-                    <button id="addSampleBtnSidebar" class="text-indigo-600 hover:text-indigo-800 font-semibold hover:underline">
-                        + Carte d'exemple
-                    </button>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Zone principale -->
-        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex flex-col gap-5">
-
-            <!-- Zone de glisser-déposer -->
-            <div id="dropZone" class="border-2 border-dashed border-slate-300 bg-white rounded-2xl p-4 sm:p-5 transition-all cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div class="flex items-center gap-3.5 text-center sm:text-left">
-                    <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                        <i data-lucide="image-plus" class="w-6 h-6"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm font-semibold text-slate-800">Glissez-déposez vos cartes de visite ici ou cliquez pour importer</p>
-                        <p class="text-xs text-slate-500 mt-0.5">Extraction IA automatique, renommage <span class="font-mono text-slate-600">Entreprise_Nom_Prenom.jpg</span>, classement par dossier et sync téléphone.</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" id="addSampleBtnTop" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
-                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                        <span>Carte d'exemple</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Barre d'outils : Dossier actif, Recherche, Tri, Vue -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                        <i data-lucide="folder-open" class="w-4 h-4"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <h2 id="activeFolderTitle" class="text-lg font-bold text-slate-900 truncate">Tous les contacts</h2>
-                        <p id="activeFolderSubtitle" class="text-xs text-slate-500">0 carte enregistrée</p>
-                    </div>
-                </div>
-
-                <!-- Contrôles : Recherche + Tri + Bascule Grille/Liste -->
-                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
-                    <div class="relative flex-1 sm:w-64">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <input type="text" id="searchInput" placeholder="Rechercher entreprise, nom, email..." class="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
-                        <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-
-                    <div class="relative">
-                        <select id="sortSelect" class="appearance-none bg-white border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer">
-                            <option value="entreprise">Tri : Entreprise (A-Z)</option>
-                            <option value="nom">Tri : Nom (A-Z)</option>
-                            <option value="prenom">Tri : Prénom (A-Z)</option>
-                            <option value="date">Tri : Date d'ajout</option>
-                        </select>
-                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    </div>
-
-                    <div class="inline-flex bg-slate-200/70 p-1 rounded-xl shrink-0">
-                        <button id="viewGridBtn" class="p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all" title="Vue Grille">
-                            <i data-lucide="layout-grid" class="w-4 h-4"></i>
-                        </button>
-                        <button id="viewListBtn" class="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all" title="Vue Liste">
-                            <i data-lucide="list" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Conteneur des cartes -->
-            <div id="cardsContainer" class="flex-1">
-                <!-- Rempli dynamiquement -->
-            </div>
-
-        </main>
+        <div class="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
+        <p class="text-sm font-medium text-slate-600">Vérification de votre session...</p>
     </div>
+
+    <!-- ===================================================================== -->
+    <!-- ÉCRAN DE CONNEXION / CRÉATION DE COMPTE (PLEIN ÉCRAN)                 -->
+    <!-- ===================================================================== -->
+    <div id="authScreen" class="hidden fixed inset-0 z-[90] bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 overflow-y-auto flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-md my-auto animate-fade-in">
+            <!-- Logo & Titre -->
+            <div class="text-center mb-6">
+                <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/20 mx-auto mb-3">
+                    <i data-lucide="scan-line" class="w-7 h-7"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">ScanCard <span class="text-indigo-600">Pro</span></h1>
+                <p class="text-sm text-slate-500 mt-1">Connectez-vous pour accéder à vos cartes de visite</p>
+            </div>
+
+            <!-- Carte d'authentification -->
+            <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 overflow-hidden">
+                <!-- Onglets Connexion / Créer un compte -->
+                <div class="grid grid-cols-2 border-b border-slate-100 bg-slate-50/70 p-1.5 gap-1">
+                    <button type="button" id="tabLoginBtn" class="py-2.5 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-xs transition-all">
+                        Connexion
+                    </button>
+                    <button type="button" id="tabRegisterBtn" class="py-2.5 text-sm font-medium rounded-xl text-slate-500 hover:text-slate-800 transition-all">
+                        Créer un compte
+                    </button>
+                </div>
+
+                <div class="p-6 sm:p-7 space-y-5">
+                    <!-- Message d'erreur / succès -->
+                    <div id="authAlertBox" class="hidden rounded-xl p-3.5 text-xs font-medium flex items-start gap-2.5">
+                        <i id="authAlertIcon" data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                        <span id="authAlertText"></span>
+                    </div>
+
+                    <!-- Formulaire principal -->
+                    <form id="authForm" class="space-y-4">
+                        <!-- Nom / Prénom (Création de compte uniquement) -->
+                        <div id="authNameGroup" class="hidden">
+                            <label for="authFullName" class="block text-xs font-semibold text-slate-700 mb-1.5">Nom / Prénom</label>
+                            <div class="relative">
+                                <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input type="text" id="authFullName" autocomplete="name" placeholder="Ex: Claire Moreau" class="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Adresse e-mail -->
+                        <div>
+                            <label for="authEmail" class="block text-xs font-semibold text-slate-700 mb-1.5">Adresse e-mail</label>
+                            <div class="relative">
+                                <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input type="email" id="authEmail" required autocomplete="email" placeholder="vous@exemple.fr" class="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Mot de passe -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="authPassword" class="block text-xs font-semibold text-slate-700">Mot de passe</label>
+                                <button type="button" id="forgotPasswordBtn" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 hover:underline">
+                                    Mot de passe oublié ?
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input type="password" id="authPassword" required autocomplete="current-password" placeholder="••••••••" class="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                                <button type="button" id="togglePasswordBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Afficher ou masquer le mot de passe">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <!-- Indicateur de robustesse du mot de passe (Création de compte uniquement) -->
+                            <div id="passwordStrengthGroup" class="hidden mt-2 space-y-1">
+                                <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                    <div id="passwordStrengthBar" class="h-full w-0 rounded-full transition-all duration-300 bg-rose-500"></div>
+                                </div>
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="text-slate-400">Robustesse du mot de passe</span>
+                                    <span id="passwordStrengthLabel" class="font-semibold text-slate-500">—</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Case à cocher Rester connecté (Connexion uniquement) -->
+                        <div id="authRememberGroup" class="flex items-center justify-between pt-0.5">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input type="checkbox" id="authRememberMe" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span class="text-xs font-medium text-slate-600">Rester connecté</span>
+                            </label>
+                        </div>
+
+                        <!-- Confirmation mot de passe (Création de compte uniquement) -->
+                        <div id="authConfirmGroup" class="hidden">
+                            <label for="authConfirmPassword" class="block text-xs font-semibold text-slate-700 mb-1.5">Confirmer le mot de passe</label>
+                            <div class="relative">
+                                <i data-lucide="shield-check" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input type="password" id="authConfirmPassword" autocomplete="new-password" placeholder="••••••••" class="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                                <button type="button" id="toggleConfirmPasswordBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Afficher ou masquer la confirmation">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Bouton de soumission -->
+                        <button type="submit" id="authSubmitBtn" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm shadow-indigo-600/20 transition-all active:scale-[0.99] disabled:opacity-60">
+                            <span id="authSubmitText">Se connecter</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+
+                    <!-- Formulaire dédié de réinitialisation de mot de passe -->
+                    <form id="resetPasswordForm" class="hidden space-y-4">
+                        <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl p-3 leading-relaxed">
+                            Saisissez l'adresse e-mail associée à votre compte pour réinitialiser votre mot de passe.
+                        </div>
+                        <div>
+                            <label for="resetEmail" class="block text-xs font-semibold text-slate-700 mb-1.5">Adresse e-mail</label>
+                            <div class="relative">
+                                <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input type="email" id="resetEmail" required autocomplete="email" placeholder="vous@exemple.fr" class="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                            </div>
+                        </div>
+                        <button type="submit" id="resetSubmitBtn" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all disabled:opacity-60">
+                            <span>Envoyer le lien de réinitialisation</span>
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" id="backToLoginBtn" class="w-full py-2 text-xs font-semibold text-slate-600 hover:text-indigo-600 transition-colors">
+                            ← Retour à la connexion
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <p class="text-center text-xs text-slate-400 mt-5">
+                Vos cartes de visite et réglages sont cloisonnés par compte utilisateur.
+            </p>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION PRINCIPALE (PROTÉGÉE PAR AUTHENTIFICATION)                -->
+    <!-- ===================================================================== -->
+    <div id="appShell" class="hidden flex-1 flex-col min-h-screen">
+
+        <!-- Inputs cachés pour caméra et import de fichiers -->
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+        <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
+
+        <!-- ===================================================================== -->
+        <!-- EN-TÊTE PRINCIPAL                                                     -->
+        <!-- ===================================================================== -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div class="max-w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+                <!-- Gauche : Menu mobile + Logo -->
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none shrink-0" aria-label="Ouvrir les dossiers">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                            <i data-lucide="scan-line" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight tracking-tight truncate">ScanCard <span class="text-indigo-600">Pro</span></h1>
+                            <p class="text-[11px] text-slate-500 hidden sm:block">Dossiers Auto • Photos • Sync Téléphone</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Droite : Bouton Sync Téléphone + Exports + Scanner/Importer + Profil -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <!-- Bouton Sync Téléphone avec indicateur d'état en direct -->
+                    <button id="openSyncModalBtn" class="inline-flex items-center gap-2 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border transition-all bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100" title="Configurer la synchronisation automatique vers votre téléphone">
+                        <i data-lucide="smartphone" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+                        <span class="hidden md:inline">Sync Téléphone</span>
+                        <span id="headerSyncStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-600">
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                            <span class="hidden sm:inline">Non configuré</span>
+                        </span>
+                    </button>
+
+                    <!-- Boutons d'export (Desktop) -->
+                    <div class="hidden xl:flex items-center gap-1.5">
+                        <button id="exportAllVcfBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition-colors" title="Exporter tous les contacts dans un seul fichier vCard (.vcf) pour iOS/Android">
+                            <i data-lucide="smartphone-nfc" class="w-4 h-4 text-emerald-600"></i>
+                            <span>Tout vers Téléphone (.vcf)</span>
+                        </button>
+                        <button id="exportZipBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors" title="Télécharger l'archive ZIP triée par dossiers d'entreprise + contacts.csv">
+                            <i data-lucide="folder-archive" class="w-4 h-4 text-indigo-600"></i>
+                            <span>ZIP</span>
+                        </button>
+                        <button id="exportCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors" title="Exporter le tableau CSV">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                            <span>CSV</span>
+                        </button>
+                    </div>
+
+                    <!-- Bouton Scanner (Caméra) -->
+                    <button id="scanCameraBtn" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all active:scale-[0.98]">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Scanner</span>
+                    </button>
+
+                    <!-- Bouton Importer -->
+                    <button id="importFileBtn" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-all active:scale-[0.98]">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Importer</span>
+                    </button>
+
+                    <!-- Séparateur + Profil Utilisateur & Déconnexion -->
+                    <div class="flex items-center gap-2 pl-2 ml-0.5 border-l border-slate-200">
+                        <div class="flex items-center gap-2 min-w-0" title="Compte connecté">
+                            <div id="headerUserAvatar" class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 border border-indigo-200">
+                                U
+                            </div>
+                            <span id="headerUserName" class="hidden lg:block text-xs font-semibold text-slate-700 max-w-[130px] truncate">Utilisateur</span>
+                        </div>
+                        <button id="logoutBtn" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-colors" title="Se déconnecter">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                            <span class="hidden md:inline">Déconnexion</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- ===================================================================== -->
+        <!-- CONTENEUR PRINCIPAL (SIDEBAR + CONTENU)                               -->
+        <!-- ===================================================================== -->
+        <div class="flex-1 flex relative max-w-full">
+
+            <!-- Overlay mobile pour la barre latérale -->
+            <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 hidden lg:hidden transition-opacity"></div>
+
+            <!-- Barre latérale : Arborescence des dossiers par Entreprise -->
+            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16">
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between lg:hidden">
+                    <span class="font-semibold text-slate-800">Dossiers & Exports</span>
+                    <button id="closeSidebarBtn" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Liste des dossiers -->
+                <div class="p-3 flex-1 overflow-y-auto">
+                    <div class="px-2 mb-2 flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dossiers Entreprises</span>
+                        <span id="folderCountBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+                    </div>
+                    <nav id="folderList" class="space-y-1">
+                        <!-- Rempli dynamiquement -->
+                    </nav>
+                </div>
+
+                <!-- Actions d'export (Mobile/Tablette) + Exemple + Stockage -->
+                <div class="p-4 border-t border-slate-100 bg-slate-50/70 space-y-2.5">
+                    <div class="space-y-2 xl:hidden">
+                        <button id="exportAllVcfBtnMobile" class="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100">
+                            <i data-lucide="smartphone-nfc" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            <span>Tout exporter vers Téléphone (.vcf)</span>
+                        </button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="exportZipBtnMobile" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
+                                <i data-lucide="folder-archive" class="w-3.5 h-3.5 text-indigo-600"></i>
+                                <span>Export ZIP</span>
+                            </button>
+                            <button id="exportCsvBtnMobile" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span>Export CSV</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+                        <span class="flex items-center gap-1.5">
+                            <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-indigo-500"></i>
+                            IndexedDB Local
+                        </span>
+                        <button id="addSampleBtnSidebar" class="text-indigo-600 hover:text-indigo-800 font-semibold hover:underline">
+                            + Carte d'exemple
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Zone principale -->
+            <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex flex-col gap-5">
+
+                <!-- Zone de glisser-déposer -->
+                <div id="dropZone" class="border-2 border-dashed border-slate-300 bg-white rounded-2xl p-4 sm:p-5 transition-all cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5 text-center sm:text-left">
+                        <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="image-plus" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-slate-800">Glissez-déposez vos cartes de visite ici ou cliquez pour importer</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Extraction IA automatique, renommage <span class="font-mono text-slate-600">Entreprise_Nom_Prenom.jpg</span>, classement par dossier et sync téléphone.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="addSampleBtnTop" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>Carte d'exemple</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Barre d'outils : Dossier actif, Recherche, Tri, Vue -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h2 id="activeFolderTitle" class="text-lg font-bold text-slate-900 truncate">Tous les contacts</h2>
+                            <p id="activeFolderSubtitle" class="text-xs text-slate-500">0 carte enregistrée</p>
+                        </div>
+                    </div>
+
+                    <!-- Contrôles : Recherche + Tri + Bascule Grille/Liste -->
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                        <div class="relative flex-1 sm:w-64">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input type="text" id="searchInput" placeholder="Rechercher entreprise, nom, email..." class="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                            <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <div class="relative">
+                            <select id="sortSelect" class="appearance-none bg-white border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer">
+                                <option value="entreprise">Tri : Entreprise (A-Z)</option>
+                                <option value="nom">Tri : Nom (A-Z)</option>
+                                <option value="prenom">Tri : Prénom (A-Z)</option>
+                                <option value="date">Tri : Date d'ajout</option>
+                            </select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+
+                        <div class="inline-flex bg-slate-200/70 p-1 rounded-xl shrink-0">
+                            <button id="viewGridBtn" class="p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all" title="Vue Grille">
+                                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                            </button>
+                            <button id="viewListBtn" class="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all" title="Vue Liste">
+                                <i data-lucide="list" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Conteneur des cartes -->
+                <div id="cardsContainer" class="flex-1">
+                    <!-- Rempli dynamiquement -->
+                </div>
+
+            </main>
+        </div>
+
+    </div><!-- Fin #appShell -->
 
     <!-- ===================================================================== -->
     <!-- MODALE 1 : SCAN / EXTRACTION IA / ÉDITION DE CARTE                    -->
     <!-- ===================================================================== -->
-    <div id="scanModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden animate-fade-in my-auto border border-slate-200">
-            <!-- Header Modale -->
-            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+    <div id="cardModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+            <!-- En-tête modale -->
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
-                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <div class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="contact" class="w-4 h-4"></i>
                     </div>
                     <div>
-                        <h3 id="scanModalTitle" class="text-base font-bold text-slate-900">Nouvelle carte de visite</h3>
-                        <p id="scanQueueBadge" class="text-xs text-slate-500 hidden">Carte 1 sur 1</p>
+                        <h3 id="cardModalTitle" class="text-base font-bold text-slate-900">Nouvelle carte de visite</h3>
+                        <p id="cardModalFileNamePreview" class="text-[11px] font-mono text-slate-500">Entreprise_Nom_Prenom.jpg</p>
                     </div>
                 </div>
-                <button id="closeScanModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors">
+                <button type="button" id="closeCardModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <!-- Corps Modale : Aperçu Photo + Formulaire -->
-            <div class="p-6 max-h-[75vh] overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6 relative">
-                <!-- Overlay chargement IA -->
-                <div id="aiLoadingOverlay" class="hidden absolute inset-0 z-10 bg-white/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
-                    <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
-                    <p class="text-base font-bold text-slate-900">Analyse de la carte par l'IA...</p>
-                    <p class="text-xs text-slate-500 mt-1 max-w-sm">Extraction automatique de l'entreprise, du nom, du prénom, du poste et des coordonnées.</p>
-                </div>
-
-                <!-- Colonne Gauche : Aperçu Photo & Nom de fichier -->
-                <div class="lg:col-span-5 flex flex-col gap-3">
-                    <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[16/10] flex items-center justify-center relative">
+            <!-- Corps modale -->
+            <div class="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-5">
+                <!-- Colonne gauche : Aperçu image + État IA -->
+                <div class="md:col-span-5 flex flex-col gap-3">
+                    <div class="relative aspect-[1.6/1] bg-slate-100 rounded-xl border border-slate-200 overflow-hidden flex items-center justify-center">
                         <img id="modalImagePreview" src="" alt="Aperçu carte de visite" class="w-full h-full object-contain">
+                        <!-- Overlay chargement IA -->
+                        <div id="aiLoadingOverlay" class="hidden absolute inset-0 bg-slate-900/65 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-4 text-center">
+                            <div class="w-8 h-8 border-3 border-white/30 border-t-white rounded-full animate-spin mb-2.5"></div>
+                            <p class="text-xs font-semibold">Analyse IA de la carte en cours...</p>
+                            <p class="text-[11px] text-slate-200 mt-0.5">Extraction entreprise, nom, email, téléphone</p>
+                        </div>
                     </div>
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="text-slate-500 font-medium">Dossier cible :</span>
-                            <span id="previewFolderName" class="font-semibold text-indigo-700 truncate max-w-[180px]">Sans entreprise</span>
-                        </div>
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="text-slate-500 font-medium">Fichier renommé :</span>
-                            <span id="previewFileName" class="font-mono text-[11px] text-slate-700 truncate max-w-[180px]">Carte.jpg</span>
-                        </div>
+
+                    <div id="aiStatusBanner" class="hidden rounded-xl px-3 py-2 text-xs font-medium flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+                        <span id="aiStatusText"></span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="reanalyzeAiBtn" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+                            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                            <span>Relancer l'IA</span>
+                        </button>
+                        <button type="button" id="replaceImageBtn" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                            <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                            <span>Changer photo</span>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Colonne Droite : Formulaire -->
-                <form id="cardForm" class="lg:col-span-7 space-y-3.5">
-                    <input type="hidden" id="editCardId">
+                <!-- Colonne droite : Formulaire structuré -->
+                <form id="cardForm" class="md:col-span-7 space-y-3.5">
+                    <input type="hidden" id="fieldCardId">
 
                     <div>
-                        <label for="fieldEntreprise" class="block text-xs font-semibold text-slate-700 mb-1">Nom de l'entreprise (Dossier de classement)</label>
-                        <input type="text" id="fieldEntreprise" placeholder="Ex: Atelier Lumière" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                        <label for="fieldEntreprise" class="block text-xs font-semibold text-slate-700 mb-1">Entreprise (Dossier de classement) *</label>
+                        <input type="text" id="fieldEntreprise" required placeholder="Ex: Atelier Nova" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="fieldNom" class="block text-xs font-semibold text-slate-700 mb-1">Nom *</label>
+                            <input type="text" id="fieldNom" required placeholder="Ex: Dupont" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                        </div>
                         <div>
                             <label for="fieldPrenom" class="block text-xs font-semibold text-slate-700 mb-1">Prénom</label>
-                            <input type="text" id="fieldPrenom" placeholder="Ex: Claire" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                            <input type="text" id="fieldPrenom" placeholder="Ex: Claire" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                         </div>
-                        <div>
-                            <label for="fieldNom" class="block text-xs font-semibold text-slate-700 mb-1">Nom</label>
-                            <input type="text" id="fieldNom" placeholder="Ex: Moreau" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                        </div>
+                    </div>
+
+                    <div>
+                        <label for="fieldPoste" class="block text-xs font-semibold text-slate-700 mb-1">Poste / Fonction</label>
+                        <input type="text" id="fieldPoste" placeholder="Ex: Directrice Commerciale" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label for="fieldPoste" class="block text-xs font-semibold text-slate-700 mb-1">Poste / Fonction</label>
-                            <input type="text" id="fieldPoste" placeholder="Ex: Directrice Artistique" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                            <label for="fieldEmail" class="block text-xs font-semibold text-slate-700 mb-1">E-mail</label>
+                            <input type="email" id="fieldEmail" placeholder="claire@atelier-nova.fr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                         </div>
                         <div>
                             <label for="fieldTelephone" class="block text-xs font-semibold text-slate-700 mb-1">Téléphone</label>
-                            <input type="text" id="fieldTelephone" placeholder="Ex: +33 6 12 34 56 78" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                            <input type="tel" id="fieldTelephone" placeholder="+33 6 12 34 56 78" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label for="fieldEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-                            <input type="email" id="fieldEmail" placeholder="Ex: claire@atelier-lumiere.fr" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                            <label for="fieldSiteWeb" class="block text-xs font-semibold text-slate-700 mb-1">Site Web</label>
+                            <input type="text" id="fieldSiteWeb" placeholder="www.atelier-nova.fr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                         </div>
                         <div>
-                            <label for="fieldSiteWeb" class="block text-xs font-semibold text-slate-700 mb-1">Site Web</label>
-                            <input type="text" id="fieldSiteWeb" placeholder="Ex: www.atelier-lumiere.fr" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                            <label for="fieldAdresse" class="block text-xs font-semibold text-slate-700 mb-1">Adresse</label>
+                            <input type="text" id="fieldAdresse" placeholder="14 Rue de la Paix, Paris" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                         </div>
-                    </div>
-
-                    <div>
-                        <label for="fieldAdresse" class="block text-xs font-semibold text-slate-700 mb-1">Adresse</label>
-                        <input type="text" id="fieldAdresse" placeholder="Ex: 18 Rue des Archives, 75004 Paris" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                     </div>
 
                     <div>
                         <label for="fieldNotes" class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-                        <textarea id="fieldNotes" rows="2" placeholder="Lieu de rencontre, informations utiles..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none"></textarea>
+                        <textarea id="fieldNotes" rows="2" placeholder="Salon professionnel, contexte de rencontre..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none"></textarea>
                     </div>
                 </form>
             </div>
 
-            <!-- Footer Modale -->
-            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
-                <div id="modalSyncHint" class="text-xs text-slate-500 flex items-center gap-1.5">
-                    <i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-500"></i>
-                    <span>Enregistrement local IndexedDB</span>
-                </div>
-                <div class="flex items-center gap-2.5 ml-auto">
-                    <button type="button" id="cancelScanModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
-                        Annuler
-                    </button>
-                    <button type="button" id="saveCardBtn" class="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                        <i data-lucide="check" class="w-4 h-4"></i>
-                        <span id="saveCardBtnText">Enregistrer</span>
-                    </button>
-                </div>
+            <!-- Pied de modale -->
+            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5">
+                <button type="button" id="cancelCardModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
+                    Annuler
+                </button>
+                <button type="submit" form="cardForm" id="saveCardBtn" class="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span>Enregistrer & Classer</span>
+                </button>
             </div>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODALE 2 : CONFIGURATION SYNC TÉLÉPHONE (CLOUD WEBHOOK + VCARD AUTO)  -->
+    <!-- MODALE 2 : CONFIGURATION SYNCHRONISATION TÉLÉPHONE                    -->
     <!-- ===================================================================== -->
-    <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-fade-in my-auto border border-slate-200">
-            <!-- Header -->
-            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+    <div id="syncModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
                         <i data-lucide="smartphone" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-slate-900">Synchronisation Téléphone</h3>
-                        <p class="text-xs text-slate-500">Mettez automatiquement à jour vos contacts sur iPhone & Android</p>
+                        <h3 class="text-base font-bold text-slate-900">Synchronisation Automatique Téléphone</h3>
+                        <p class="text-xs text-slate-500">Mettez à jour vos contacts iPhone / Android automatiquement</p>
                     </div>
                 </div>
-                <button id="closeSyncModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors">
+                <button type="button" id="closeSyncModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <!-- Corps -->
-            <div class="p-6 max-h-[75vh] overflow-y-auto space-y-6">
-
-                <!-- MODE 1 : Synchronisation Automatique Cloud (Webhook) -->
-                <section class="border border-slate-200 rounded-2xl p-5 space-y-4 bg-white">
-                    <div class="flex items-start justify-between gap-4">
+            <div class="p-5 overflow-y-auto space-y-5">
+                <!-- Mode 1 : Webhook Cloud -->
+                <div class="rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
                         <div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-100 text-emerald-700">Mode 1</span>
-                                <h4 class="text-sm font-bold text-slate-900">Synchronisation Automatique Cloud (Webhook)</h4>
-                            </div>
-                            <p class="text-xs text-slate-500 mt-1">Envoie automatiquement chaque ajout, modification ou suppression vers Google Contacts / iCloud via Make, Zapier ou n8n.</p>
+                            <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">1</span>
+                                Sync Cloud Automatique (Google Contacts / iCloud)
+                            </h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Envoie chaque ajout, modification ou suppression vers votre Webhook Make, Zapier ou n8n.</p>
                         </div>
-                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                            <input type="checkbox" id="webhookEnabledToggle" class="sr-only peer">
-                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-emerald-500/30 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        <label class="inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" id="syncWebhookEnabled" class="sr-only peer">
+                            <div class="w-10 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-emerald-500"></div>
                         </label>
                     </div>
 
                     <div class="space-y-2">
-                        <label for="webhookUrlInput" class="block text-xs font-semibold text-slate-700">URL du Webhook (Make, Zapier, n8n...)</label>
+                        <label for="syncWebhookUrl" class="block text-xs font-semibold text-slate-700">URL du Webhook (Make / Zapier / n8n)</label>
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="url" id="webhookUrlInput" placeholder="https://hook.eu1.make.com/votre-webhook-id" class="flex-1 px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
-                            <button type="button" id="testWebhookBtn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition-colors shrink-0">
+                            <input type="url" id="syncWebhookUrl" placeholder="https://hook.eu2.make.com/votre-webhook" class="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                            <button type="button" id="testWebhookBtn" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors shrink-0">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                                <span>Tester la connexion</span>
+                                <span>Tester</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Mini-guide intégré en 3 étapes -->
-                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2.5">
-                        <p class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                            <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-600"></i>
-                            Guide rapide en 3 étapes (Android & iPhone via Google Contacts)
-                        </p>
-                        <ol class="text-xs text-slate-600 space-y-1.5 list-decimal list-inside">
-                            <li>Créez un scénario gratuit sur <strong>Make.com</strong> (ou Zapier/n8n) avec un déclencheur <strong>Custom Webhook</strong> et copiez l'URL ci-dessus.</li>
-                            <li>Ajoutez le module <strong>Google Contacts &gt; Create or Update a Contact</strong> et reliez les champs reçus (<code class="text-[11px] bg-white px-1 rounded border">contact.prenom</code>, <code class="text-[11px] bg-white px-1 rounded border">contact.nom</code>, <code class="text-[11px] bg-white px-1 rounded border">contact.entreprise</code>, <code class="text-[11px] bg-white px-1 rounded border">contact.telephone</code>, <code class="text-[11px] bg-white px-1 rounded border">contact.email</code>).</li>
-                            <li>Activez votre compte Google dans les réglages Contacts de votre iPhone ou Android : chaque carte scannée apparaîtra automatiquement dans votre répertoire !</li>
-                        </ol>
+                    <!-- Mini-guide en 3 étapes -->
+                    <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3 text-xs text-slate-600 space-y-1">
+                        <p class="font-semibold text-slate-700">Comment connecter votre téléphone en 2 minutes :</p>
+                        <p>1. Créez un scénario sur <strong>Make.com</strong> avec le déclencheur <em>Webhooks &gt; Custom Webhook</em>.</p>
+                        <p>2. Collez l'URL ci-dessus et cliquez sur <strong>Tester</strong> pour détecter les champs.</p>
+                        <p>3. Ajoutez le module <strong>Google Contacts &gt; Create/Update a Contact</strong> (synchronisé automatiquement sur Android & iPhone).</p>
                     </div>
+                </div>
 
-                    <!-- Bouton de resynchronisation groupée -->
-                    <div class="flex items-center justify-between pt-1">
-                        <span id="pendingSyncCountText" class="text-xs text-slate-500">0 contact en attente de synchronisation</span>
-                        <button type="button" id="syncPendingBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                            <span>Tout synchroniser maintenant</span>
-                        </button>
+                <!-- Mode 2 : Auto-vCard -->
+                <div class="rounded-2xl border border-slate-200 p-4 flex items-start justify-between gap-3">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] flex items-center justify-center">2</span>
+                            Sync Directe vCard (.vcf) automatique
+                        </h4>
+                        <p class="text-xs text-slate-500 mt-0.5">Télécharge automatiquement la fiche contact <span class="font-mono">.vcf</span> après chaque enregistrement pour l'ouvrir dans l'app Contacts du téléphone (sans aucun compte externe).</p>
                     </div>
-                </section>
-
-                <!-- MODE 2 : Sync Directe vCard (.vcf) sur mobile -->
-                <section class="border border-slate-200 rounded-2xl p-5 space-y-3 bg-white">
-                    <div class="flex items-start justify-between gap-4">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-indigo-100 text-indigo-700">Mode 2</span>
-                                <h4 class="text-sm font-bold text-slate-900">Sync Directe vCard (.vcf) sur mobile</h4>
-                            </div>
-                            <p class="text-xs text-slate-500 mt-1">Génère et déclenche automatiquement le fichier <code class="font-mono">.vcf</code> (vCard 3.0 UTF-8) après chaque scan ou modification pour l'ouvrir directement dans l'app Contacts de votre téléphone.</p>
-                        </div>
-                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                            <input type="checkbox" id="autoVcfToggle" class="sr-only peer">
-                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500/30 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
-                        </label>
-                    </div>
-                </section>
-
+                    <label class="inline-flex items-center cursor-pointer shrink-0">
+                        <input type="checkbox" id="syncAutoVcfEnabled" class="sr-only peer">
+                        <div class="w-10 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-indigo-600"></div>
+                    </label>
+                </div>
             </div>
 
-            <!-- Footer -->
-            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5">
-                <button type="button" id="saveSyncSettingsBtn" class="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all">
+            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5">
+                <button type="button" id="cancelSyncModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
+                    Fermer
+                </button>
+                <button type="button" id="saveSyncSettingsBtn" class="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm">
                     <i data-lucide="save" class="w-4 h-4"></i>
                     <span>Enregistrer les réglages</span>
                 </button>
@@ -489,66 +637,61 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODALE 3 : QR CODE VCARD (TRANSFERT INSTANTANÉ PC -> TÉLÉPHONE)       -->
+    <!-- MODALE 3 : QR CODE CONTACT (TRANSFERT PC -> TÉLÉPHONE)                -->
     <!-- ===================================================================== -->
-    <div id="qrModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-fade-in border border-slate-200">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="qr-code" class="w-5 h-5 text-indigo-600"></i>
-                    <h3 class="text-sm font-bold text-slate-900">Scanner avec votre téléphone</h3>
-                </div>
-                <button id="closeQrModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+    <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Scanner avec votre téléphone</h3>
+                <button type="button" id="closeQrModalBtn" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
             <div class="p-6 text-center space-y-4">
+                <div id="qrCodeContainer" class="p-3 bg-white border border-slate-200 rounded-2xl inline-block shadow-xs"></div>
                 <div>
-                    <h4 id="qrContactName" class="text-base font-bold text-slate-900">Nom Prénom</h4>
-                    <p id="qrContactCompany" class="text-xs text-indigo-600 font-medium">Entreprise</p>
+                    <p id="qrContactName" class="text-sm font-bold text-slate-900"></p>
+                    <p id="qrContactCompany" class="text-xs text-slate-500"></p>
                 </div>
-                <div id="qrCodeContainer" class="p-4 bg-white border border-slate-200 rounded-2xl inline-block shadow-xs">
-                    <!-- QR Code généré ici -->
-                </div>
-                <p class="text-xs text-slate-500 leading-relaxed">
-                    Ouvrez l'appareil photo de votre <strong>iPhone</strong> ou <strong>Android</strong> et pointez ce QR Code pour ajouter ou mettre à jour ce contact instantanément.
-                </p>
-                <button id="qrDownloadVcfBtn" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition-colors">
+                <p class="text-xs text-slate-500">Ouvrez l'appareil photo de votre iPhone ou Android pour ajouter instantanément ce contact.</p>
+                <button type="button" id="qrDownloadVcfBtn" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-colors">
                     <i data-lucide="download" class="w-4 h-4"></i>
-                    <span>Télécharger aussi en fichier .vcf</span>
+                    <span>Télécharger le fichier .vcf</span>
                 </button>
             </div>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODALE 4 : APERÇU PHOTO EN GRAND (LIGHTBOX)                           -->
+    <!-- MODALE 4 : LIGHTBOX AGRANDISSEMENT PHOTO                              -->
     <!-- ===================================================================== -->
-    <div id="imageModal" class="fixed inset-0 z-[55] hidden items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs">
-        <div class="relative max-w-4xl w-full animate-fade-in">
-            <button id="closeImageModalBtn" class="absolute -top-11 right-0 p-2 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors">
-                <i data-lucide="x" class="w-5 h-5"></i>
-            </button>
-            <img id="fullImagePreview" src="" alt="Carte de visite" class="w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl bg-slate-950">
-            <p id="fullImageCaption" class="text-center text-xs text-slate-200 mt-3 font-mono"></p>
+    <div id="lightboxModal" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <button type="button" id="closeLightboxBtn" class="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">
+            <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+        <div class="max-w-4xl w-full flex flex-col items-center gap-3">
+            <img id="lightboxImage" src="" alt="Carte de visite agrandie" class="max-h-[80vh] max-w-full rounded-2xl shadow-2xl object-contain">
+            <p id="lightboxCaption" class="text-sm font-medium text-white/90"></p>
         </div>
     </div>
 
     <!-- ===================================================================== -->
     <!-- MODALE 5 : CONFIRMATION DE SUPPRESSION                                -->
     <!-- ===================================================================== -->
-    <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 animate-fade-in border border-slate-200">
-            <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
-                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+    <div id="deleteModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4 animate-fade-in">
+            <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                <i data-lucide="trash-2" class="w-5 h-5"></i>
             </div>
-            <h3 class="text-base font-bold text-slate-900">Supprimer cette carte ?</h3>
-            <p class="text-sm text-slate-600 mt-1.5">La fiche contact et sa photo seront supprimées de l'application (et un événement de suppression sera envoyé au Webhook s'il est actif).</p>
-            <div class="mt-6 flex items-center justify-end gap-2.5">
-                <button id="confirmCancelBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
+            <div>
+                <h3 class="text-base font-bold text-slate-900">Supprimer cette carte ?</h3>
+                <p id="deleteModalDesc" class="text-xs text-slate-500 mt-1">Cette action retirera définitivement la carte de visite et sa photo de votre dossier.</p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" id="cancelDeleteBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
                     Annuler
                 </button>
-                <button id="confirmDeleteBtn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 rounded-xl hover:bg-rose-700 shadow-sm">
+                <button type="button" id="confirmDeleteBtn" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">
                     Supprimer
                 </button>
             </div>
@@ -556,117 +699,134 @@
     </div>
 
     <!-- Conteneur de notifications Toast -->
-    <div id="toastContainer" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[80] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
 
     <!-- ===================================================================== -->
-    <!-- LOGIQUE JAVASCRIPT : INDEXEDDB + GEMINI IA + ZIP + SYNC TÉLÉPHONE     -->
+    <!-- LOGIQUE JAVASCRIPT : FIREBASE AUTH + INDEXEDDB + GEMINI + SYNC        -->
     <!-- ===================================================================== -->
-    <script>
-        // --- Configuration API Gemini ---
-        const apiKey = ""; // Fourni automatiquement par l'environnement Canvas
-        const GEMINI_MODEL = "gemini-3-flash-preview";
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            updateProfile,
+            sendPasswordResetEmail,
+            setPersistence,
+            browserLocalPersistence,
+            browserSessionPersistence,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
-        // --- Configuration IndexedDB ---
-        const DB_NAME = "ScanCardProDB";
-        const DB_VERSION = 1;
-        const STORE_NAME = "cards";
+        // =====================================================================
+        // 1. INITIALISATION FIREBASE AUTHENTICATION & ÉTAT GLOBAL
+        // =====================================================================
+        let auth = null;
+        try {
+            if (typeof __firebase_config !== "undefined" && __firebase_config) {
+                const firebaseConfig = typeof __firebase_config === "string"
+                    ? JSON.parse(__firebase_config)
+                    : __firebase_config;
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+            }
+        } catch (err) {
+            console.warn("Firebase non initialisé, basculement sur l'authentification locale SHA-256.", err);
+        }
+
+        const apiKey = ""; // Clé API Gemini injectée automatiquement par l'environnement si disponible
+
+        let currentUser = null;
         let db = null;
+        let authMode = "login";
+        let pendingDeleteId = null;
+        let currentModalImageDataUrl = "";
+        let currentQrCard = null;
 
-        // --- Paramètres de Synchronisation Téléphone (localStorage) ---
-        const SYNC_STORAGE_KEY = "scancard_pro_sync_settings";
+        const state = {
+            cards: [],
+            activeFolder: "__ALL__",
+            searchQuery: "",
+            sortBy: "entreprise",
+            viewMode: "grid"
+        };
+
         let syncSettings = {
             webhookEnabled: false,
             webhookUrl: "",
-            autoVcf: false
-        };
-
-        // --- État global de l'application ---
-        const state = {
-            cards: [],
-            activeFolder: "__ALL__", // "__ALL__", "__NONE__", ou nom exact de l'entreprise
-            searchQuery: "",
-            sortBy: "entreprise", // "entreprise", "nom", "prenom", "date"
-            viewMode: "grid", // "grid" ou "list"
-            pendingDeleteId: null,
-            currentQrCardId: null,
-            scanQueue: [],
-            currentQueueIndex: 0,
-            currentImageDataUrl: "",
-            isAnalyzing: false
+            autoVcfEnabled: false
         };
 
         // =====================================================================
-        // 1. UTILITAIRES GÉNÉRAUX & FORMATAGE
+        // 2. UTILITAIRES GÉNÉRAUX (TOAST, SANITIZE, NOMMAGE FICHIER)
         // =====================================================================
-
         function escapeHtml(str) {
-            if (!str) return "";
-            return String(str)
+            return String(str || "")
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;")
                 .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+                .replace(/'/g, "&#39;");
         }
 
-        function sanitizeFilePart(str) {
-            if (!str) return "";
-            return str
+        function sanitizeFilePart(str, fallback = "Inconnu") {
+            const cleaned = String(str || "")
                 .normalize("NFD")
                 .replace(/[\u0300-\u036f]/g, "")
                 .replace(/[^a-zA-Z0-9]+/g, "_")
                 .replace(/^_+|_+$/g, "");
+            return cleaned || fallback;
         }
 
-        function getFolderName(entreprise) {
-            return (entreprise && entreprise.trim()) ? entreprise.trim() : "Sans entreprise";
-        }
-
-        function buildCardFileName(entreprise, nom, prenom) {
-            const parts = [
-                sanitizeFilePart(entreprise),
-                sanitizeFilePart(nom),
-                sanitizeFilePart(prenom)
-            ].filter(Boolean);
-            return (parts.length ? parts.join("_") : "Carte_Visite") + ".jpg";
+        function buildCardFileName(card) {
+            const ent = sanitizeFilePart(card.entreprise, "SansEntreprise");
+            const nom = sanitizeFilePart(card.nom, "Contact");
+            const prenom = sanitizeFilePart(card.prenom, "");
+            return prenom ? `${ent}_${nom}_${prenom}.jpg` : `${ent}_${nom}.jpg`;
         }
 
         function showToast(message, type = "info") {
             const container = document.getElementById("toastContainer");
             const toast = document.createElement("div");
-            const colors = {
+            const styles = {
                 success: "bg-emerald-600 text-white",
                 error: "bg-rose-600 text-white",
+                warning: "bg-amber-500 text-white",
                 info: "bg-slate-800 text-white"
             };
             const icons = {
-                success: "check-circle",
+                success: "check-circle-2",
                 error: "alert-circle",
+                warning: "alert-triangle",
                 info: "info"
             };
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-fade-in ${colors[type] || colors.info}`;
-            toast.innerHTML = `<i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-medium animate-fade-in ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || "info"}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-1">${escapeHtml(message)}</span>
+            `;
             container.appendChild(toast);
             lucide.createIcons({ root: toast });
             setTimeout(() => {
                 toast.style.opacity = "0";
-                toast.style.transform = "translateY(6px)";
-                toast.style.transition = "all 0.25s ease";
-                setTimeout(() => toast.remove(), 250);
-            }, 3500);
+                toast.style.transition = "opacity 0.25s ease";
+                setTimeout(() => toast.remove(), 260);
+            }, 3400);
         }
 
         // =====================================================================
-        // 2. STOCKAGE LOCAL INDEXEDDB
+        // 3. STOCKAGE INDEXEDDB (CLOISONNÉ PAR UTILISATEUR)
         // =====================================================================
-
-        function openDatabase() {
+        function openDatabase(uid) {
             return new Promise((resolve, reject) => {
-                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                closeDatabase();
+                const dbName = `ScanCardProDB_${uid}`;
+                const request = indexedDB.open(dbName, 1);
                 request.onupgradeneeded = (event) => {
                     const database = event.target.result;
-                    if (!database.objectStoreNames.contains(STORE_NAME)) {
-                        database.createObjectStore(STORE_NAME, { keyPath: "id" });
+                    if (!database.objectStoreNames.contains("cards")) {
+                        database.createObjectStore("cards", { keyPath: "id" });
                     }
                 };
                 request.onsuccess = (event) => {
@@ -677,130 +837,119 @@
             });
         }
 
-        function dbGetAllCards() {
+        function closeDatabase() {
+            if (db) {
+                db.close();
+                db = null;
+            }
+        }
+
+        function loadAllCards() {
             return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_NAME, "readonly");
-                const store = tx.objectStore(STORE_NAME);
+                if (!db) {
+                    state.cards = [];
+                    renderAll();
+                    resolve([]);
+                    return;
+                }
+                const tx = db.transaction("cards", "readonly");
+                const store = tx.objectStore("cards");
                 const req = store.getAll();
-                req.onsuccess = () => resolve(req.result || []);
+                req.onsuccess = () => {
+                    state.cards = req.result || [];
+                    renderAll();
+                    resolve(state.cards);
+                };
                 req.onerror = () => reject(req.error);
             });
         }
 
-        function dbPutCard(card) {
+        function putCardInDb(card) {
             return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_NAME, "readwrite");
-                const store = tx.objectStore(STORE_NAME);
+                if (!db) return reject(new Error("Base de données non ouverte"));
+                const tx = db.transaction("cards", "readwrite");
+                const store = tx.objectStore("cards");
                 const req = store.put(card);
                 req.onsuccess = () => resolve(card);
                 req.onerror = () => reject(req.error);
             });
         }
 
-        function dbDeleteCard(id) {
+        function deleteCardFromDb(id) {
             return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_NAME, "readwrite");
-                const store = tx.objectStore(STORE_NAME);
+                if (!db) return reject(new Error("Base de données non ouverte"));
+                const tx = db.transaction("cards", "readwrite");
+                const store = tx.objectStore("cards");
                 const req = store.delete(id);
                 req.onsuccess = () => resolve();
                 req.onerror = () => reject(req.error);
             });
         }
 
-        async function loadAllCards() {
-            state.cards = await dbGetAllCards();
-            renderAll();
-            updatePendingSyncCounter();
+        // =====================================================================
+        // 4. SYNCHRONISATION TÉLÉPHONE (WEBHOOK + VCARD + QR CODE)
+        // =====================================================================
+        function getSyncStorageKey() {
+            const uid = currentUser ? currentUser.uid : "guest";
+            return `scancard_pro_sync_settings_${uid}`;
         }
-
-        // =====================================================================
-        // 3. SYNCHRONISATION TÉLÉPHONE (WEBHOOK CLOUD + VCARD 3.0 + QR CODE)
-        // =====================================================================
 
         function loadSyncSettings() {
             try {
-                const raw = localStorage.getItem(SYNC_STORAGE_KEY);
+                const raw = localStorage.getItem(getSyncStorageKey());
                 if (raw) {
-                    const parsed = JSON.parse(raw);
-                    syncSettings = {
-                        webhookEnabled: Boolean(parsed.webhookEnabled),
-                        webhookUrl: String(parsed.webhookUrl || ""),
-                        autoVcf: Boolean(parsed.autoVcf)
-                    };
+                    syncSettings = { ...syncSettings, ...JSON.parse(raw) };
+                } else {
+                    syncSettings = { webhookEnabled: false, webhookUrl: "", autoVcfEnabled: false };
                 }
-            } catch (e) {
-                // Conserver les valeurs par défaut
+            } catch {
+                syncSettings = { webhookEnabled: false, webhookUrl: "", autoVcfEnabled: false };
             }
             updateHeaderSyncBadge();
         }
 
         function saveSyncSettingsToStorage() {
-            localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(syncSettings));
+            localStorage.setItem(getSyncStorageKey(), JSON.stringify(syncSettings));
             updateHeaderSyncBadge();
         }
 
         function updateHeaderSyncBadge() {
             const badge = document.getElementById("headerSyncStatusBadge");
-            const modalHint = document.getElementById("modalSyncHint");
-
+            if (!badge) return;
             if (syncSettings.webhookEnabled && syncSettings.webhookUrl.trim()) {
                 badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700";
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span class="hidden sm:inline">Sync Auto Active</span>`;
-                if (modalHint) {
-                    modalHint.innerHTML = `<i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-emerald-600"></i><span class="text-emerald-700 font-medium">Sync Auto Webhook active vers téléphone</span>`;
-                    lucide.createIcons({ root: modalHint });
-                }
-            } else if (syncSettings.autoVcf) {
+            } else if (syncSettings.autoVcfEnabled) {
                 badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700";
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span><span class="hidden sm:inline">Mode vCard</span>`;
-                if (modalHint) {
-                    modalHint.innerHTML = `<i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-600"></i><span class="text-indigo-700 font-medium">Téléchargement .vcf auto après enregistrement</span>`;
-                    lucide.createIcons({ root: modalHint });
-                }
             } else {
                 badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-600";
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span class="hidden sm:inline">Non configuré</span>`;
-                if (modalHint) {
-                    modalHint.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-slate-400"></i><span>Stockage local (Sync téléphone désactivée)</span>`;
-                    lucide.createIcons({ root: modalHint });
-                }
             }
         }
 
-        function updatePendingSyncCounter() {
-            const el = document.getElementById("pendingSyncCountText");
-            if (!el) return;
-            const pendingCount = state.cards.filter(c => c.syncStatus !== "synced").length;
-            el.textContent = `${pendingCount} contact${pendingCount > 1 ? "s" : ""} non synchronisé${pendingCount > 1 ? "s" : ""} via Webhook`;
-        }
-
-        /**
-         * Génère une chaîne vCard 3.0 UTF-8 complète pour iOS et Android
-         */
-        function buildVCardString(c) {
-            const fullName = [c.prenom, c.nom].filter(Boolean).join(" ") || c.entreprise || "Contact";
-            const cleanField = (val) => String(val || "").replace(/\r?\n/g, "\\n").trim();
-            return [
+        function generateVCardString(card) {
+            const nom = (card.nom || "").replace(/[\r\n;]/g, " ");
+            const prenom = (card.prenom || "").replace(/[\r\n;]/g, " ");
+            const fullName = [prenom, nom].filter(Boolean).join(" ") || card.entreprise || "Contact";
+            const lines = [
                 "BEGIN:VCARD",
                 "VERSION:3.0",
-                `N;CHARSET=UTF-8:${cleanField(c.nom)};${cleanField(c.prenom)};;;`,
-                `FN;CHARSET=UTF-8:${cleanField(fullName)}`,
-                c.entreprise ? `ORG;CHARSET=UTF-8:${cleanField(c.entreprise)}` : "",
-                c.poste ? `TITLE;CHARSET=UTF-8:${cleanField(c.poste)}` : "",
-                c.telephone ? `TEL;TYPE=CELL,VOICE:${cleanField(c.telephone)}` : "",
-                c.email ? `EMAIL;TYPE=PREF,INTERNET:${cleanField(c.email)}` : "",
-                c.siteWeb ? `URL:${cleanField(c.siteWeb)}` : "",
-                c.adresse ? `ADR;TYPE=WORK;CHARSET=UTF-8:;;${cleanField(c.adresse)};;;;` : "",
-                c.notes ? `NOTE;CHARSET=UTF-8:${cleanField(c.notes)}` : "",
-                "END:VCARD"
-            ].filter(Boolean).join("\r\n");
+                `N:${nom};${prenom};;;`,
+                `FN:${fullName}`
+            ];
+            if (card.entreprise) lines.push(`ORG:${card.entreprise.replace(/[\r\n;]/g, " ")}`);
+            if (card.poste) lines.push(`TITLE:${card.poste.replace(/[\r\n;]/g, " ")}`);
+            if (card.telephone) lines.push(`TEL;TYPE=CELL,VOICE:${card.telephone.replace(/[\r\n]/g, "")}`);
+            if (card.email) lines.push(`EMAIL;TYPE=INTERNET,WORK:${card.email.replace(/[\r\n]/g, "")}`);
+            if (card.siteWeb) lines.push(`URL:${card.siteWeb.replace(/[\r\n]/g, "")}`);
+            if (card.adresse) lines.push(`ADR;TYPE=WORK:;;${card.adresse.replace(/[\r\n;]/g, " ")};;;;`);
+            if (card.notes) lines.push(`NOTE:${card.notes.replace(/[\r\n]/g, " ")}`);
+            lines.push("END:VCARD");
+            return lines.join("\r\n");
         }
 
-        /**
-         * Déclenche le téléchargement d'un fichier texte (.vcf ou .csv)
-         */
-        function triggerDownload(content, filename, mimeType) {
-            const blob = new Blob([content], { type: mimeType });
+        function downloadBlob(blob, filename) {
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
@@ -808,367 +957,333 @@
             document.body.appendChild(a);
             a.click();
             a.remove();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
         function downloadSingleVcf(card) {
-            if (!card) return;
-            const vcf = buildVCardString(card);
-            const baseName = buildCardFileName(card.entreprise, card.nom, card.prenom).replace(/\.jpg$/i, "");
-            triggerDownload(vcf, `${baseName}.vcf`, "text/vcard;charset=utf-8");
-            showToast(`Fiche .vcf prête pour votre téléphone (${card.prenom || card.nom || card.entreprise || "Contact"})`, "success");
+            const vcf = generateVCardString(card);
+            const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
+            const name = buildCardFileName(card).replace(/\.jpg$/i, ".vcf");
+            downloadBlob(blob, name);
         }
 
-        function exportAllToVcf() {
-            if (state.cards.length === 0) {
-                showToast("Aucun contact à exporter vers le téléphone.", "info");
+        function downloadAllVcf() {
+            if (!state.cards.length) {
+                showToast("Aucune carte à exporter en vCard.", "warning");
                 return;
             }
-            const sorted = [...state.cards].sort((a, b) =>
-                (a.entreprise || "zzz").localeCompare(b.entreprise || "zzz", "fr", { sensitivity: "base" }) ||
-                (a.nom || "zzz").localeCompare(b.nom || "zzz", "fr", { sensitivity: "base" })
-            );
-            const fullVcf = sorted.map(buildVCardString).join("\r\n");
-            triggerDownload(fullVcf, `ScanCardPro_Tous_Contacts_${new Date().toISOString().slice(0, 10)}.vcf`, "text/vcard;charset=utf-8");
-            showToast(`${sorted.length} contacts exportés en un seul fichier .vcf !`, "success");
+            const combined = state.cards.map(generateVCardString).join("\r\n");
+            const blob = new Blob([combined], { type: "text/vcard;charset=utf-8" });
+            downloadBlob(blob, "ScanCardPro_Tous_Les_Contacts.vcf");
+            showToast(`${state.cards.length} contact(s) exporté(s) pour votre téléphone (.vcf).`, "success");
         }
 
-        /**
-         * Envoie un événement JSON (upsert ou delete) vers le Webhook Cloud configuré
-         */
-        async function sendContactToWebhook(action, card) {
+        async function syncCardToWebhook(action, card) {
             if (!syncSettings.webhookEnabled || !syncSettings.webhookUrl.trim()) {
-                return false;
+                return "none";
             }
-
-            const payload = {
-                action: action, // "upsert" ou "delete"
-                timestamp: new Date().toISOString(),
-                contact: {
-                    id: card.id,
-                    entreprise: card.entreprise || "",
-                    nom: card.nom || "",
-                    prenom: card.prenom || "",
-                    poste: card.poste || "",
-                    telephone: card.telephone || "",
-                    email: card.email || "",
-                    siteWeb: card.siteWeb || "",
-                    adresse: card.adresse || "",
-                    notes: card.notes || "",
-                    fileName: card.fileName || ""
-                },
-                vcard: buildVCardString(card)
-            };
-
             try {
-                const response = await fetch(syncSettings.webhookUrl.trim(), {
+                const payload = {
+                    action, // "upsert" ou "delete"
+                    timestamp: new Date().toISOString(),
+                    contact: {
+                        id: card.id,
+                        entreprise: card.entreprise || "",
+                        nom: card.nom || "",
+                        prenom: card.prenom || "",
+                        poste: card.poste || "",
+                        email: card.email || "",
+                        telephone: card.telephone || "",
+                        siteWeb: card.siteWeb || "",
+                        adresse: card.adresse || "",
+                        notes: card.notes || "",
+                        fileName: card.fileName || buildCardFileName(card)
+                    }
+                };
+                const res = await fetch(syncSettings.webhookUrl.trim(), {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload)
                 });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                return true;
+                return res.ok ? "synced" : "error";
             } catch (err) {
-                return false;
+                console.warn("Erreur Webhook:", err);
+                return "error";
             }
         }
 
-        async function testWebhookConnection() {
-            const url = document.getElementById("webhookUrlInput").value.trim();
-            if (!url) {
-                showToast("Veuillez saisir une URL de Webhook avant de tester.", "error");
-                return;
-            }
-            const btn = document.getElementById("testWebhookBtn");
-            btn.disabled = true;
-            btn.innerHTML = `<span class="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></span><span>Test...</span>`;
-
-            try {
-                const response = await fetch(url, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        action: "test",
-                        source: "ScanCard Pro",
-                        timestamp: new Date().toISOString(),
-                        message: "Test de connexion réussi depuis ScanCard Pro !"
-                    })
-                });
-                if (response.ok) {
-                    showToast("Connexion au Webhook réussie !", "success");
-                } else {
-                    showToast(`Le Webhook a répondu avec le statut ${response.status}.`, "error");
-                }
-            } catch (err) {
-                showToast("Impossible de joindre le Webhook (vérifiez l'URL ou CORS).", "error");
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = `<i data-lucide="send" class="w-3.5 h-3.5"></i><span>Tester la connexion</span>`;
-                lucide.createIcons({ root: btn });
-            }
-        }
-
-        async function syncAllPendingContacts() {
-            if (!syncSettings.webhookEnabled || !syncSettings.webhookUrl.trim()) {
-                showToast("Activez d'abord le Mode 1 (Webhook) avec une URL valide.", "info");
-                return;
-            }
-            const pending = state.cards.filter(c => c.syncStatus !== "synced");
-            if (pending.length === 0) {
-                showToast("Tous vos contacts sont déjà synchronisés !", "success");
-                return;
-            }
-            let successCount = 0;
-            for (const card of pending) {
-                const ok = await sendContactToWebhook("upsert", card);
-                card.syncStatus = ok ? "synced" : "error";
-                await dbPutCard(card);
-                if (ok) successCount++;
-            }
-            await loadAllCards();
-            if (successCount === pending.length) {
-                showToast(`${successCount} contact(s) synchronisé(s) sur le téléphone !`, "success");
-            } else {
-                showToast(`${successCount}/${pending.length} synchronisé(s). Certains ont échoué.`, "error");
-            }
-        }
-
-        /**
-         * Ouvre la modale QR Code pour transférer un contact PC -> Téléphone
-         */
-        function openQrModal(cardId) {
-            const card = state.cards.find(c => c.id === cardId);
-            if (!card) return;
-            state.currentQrCardId = card.id;
-
-            const fullName = [card.prenom, card.nom].filter(Boolean).join(" ") || "Contact";
-            document.getElementById("qrContactName").textContent = fullName;
-            document.getElementById("qrContactCompany").textContent = getFolderName(card.entreprise);
-
+        function openQrModal(card) {
+            currentQrCard = card;
             const container = document.getElementById("qrCodeContainer");
             container.innerHTML = "";
-
-            const vcardText = buildVCardString(card);
+            const vcf = generateVCardString(card);
             try {
                 new QRCode(container, {
-                    text: vcardText,
-                    width: 210,
-                    height: 210,
+                    text: vcf,
+                    width: 220,
+                    height: 220,
                     colorDark: "#0f172a",
                     colorLight: "#ffffff",
                     correctLevel: QRCode.CorrectLevel.M
                 });
-            } catch (e) {
-                container.innerHTML = `<p class="text-xs text-rose-600 p-4">Impossible de générer le QR Code (données trop longues).</p>`;
+            } catch (err) {
+                container.innerHTML = `<p class="text-xs text-rose-600 p-4">Impossible de générer le QR Code pour ce contact.</p>`;
             }
-
-            const modal = document.getElementById("qrModal");
-            modal.classList.remove("hidden");
-            modal.classList.add("flex");
+            document.getElementById("qrContactName").textContent = [card.prenom, card.nom].filter(Boolean).join(" ") || "Contact";
+            document.getElementById("qrContactCompany").textContent = card.entreprise || "Sans entreprise";
+            document.getElementById("qrModal").classList.remove("hidden");
         }
 
         // =====================================================================
-        // 4. COMPRESSION IMAGE & EXTRACTION IA GEMINI
+        // 5. TRAITEMENT D'IMAGE & EXTRACTION IA (GEMINI)
         // =====================================================================
-
-        function compressImageFile(file, maxWidth = 1200, quality = 0.82) {
+        function compressImageFile(file, maxWidth = 1280) {
             return new Promise((resolve, reject) => {
-                const objectUrl = URL.createObjectURL(file);
-                const img = new Image();
-                img.onload = () => {
-                    try {
-                        let width = img.width;
-                        let height = img.height;
-                        if (width > maxWidth) {
-                            height = Math.round((height * maxWidth) / width);
-                            width = maxWidth;
-                        }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
                         const canvas = document.createElement("canvas");
-                        canvas.width = width;
-                        canvas.height = height;
+                        canvas.width = Math.round(img.width * scale);
+                        canvas.height = Math.round(img.height * scale);
                         const ctx = canvas.getContext("2d");
-                        ctx.fillStyle = "#ffffff";
-                        ctx.fillRect(0, 0, width, height);
-                        ctx.drawImage(img, 0, 0, width, height);
-                        const dataUrl = canvas.toDataURL("image/jpeg", quality);
-                        URL.revokeObjectURL(objectUrl);
-                        resolve(dataUrl);
-                    } catch (err) {
-                        URL.revokeObjectURL(objectUrl);
-                        reject(err);
-                    }
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve(canvas.toDataURL("image/jpeg", 0.85));
+                    };
+                    img.onerror = () => reject(new Error("Impossible de lire l'image."));
+                    img.src = e.target.result;
                 };
-                img.onerror = () => {
-                    URL.revokeObjectURL(objectUrl);
-                    reject(new Error("Impossible de lire l'image."));
-                };
-                img.src = objectUrl;
+                reader.onerror = () => reject(new Error("Erreur de lecture du fichier."));
+                reader.readAsDataURL(file);
             });
         }
 
-        async function analyzeBusinessCardWithGemini(base64Data) {
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+        async function extractCardDataWithGemini(dataUrl) {
+            if (!apiKey) {
+                return null;
+            }
+            const base64Data = dataUrl.split(",")[1];
+            const prompt = `Analyse cette carte de visite et retourne UNIQUEMENT un objet JSON valide (sans markdown) avec les clés exactes :
+{
+  "entreprise": "",
+  "nom": "",
+  "prenom": "",
+  "poste": "",
+  "email": "",
+  "telephone": "",
+  "siteWeb": "",
+  "adresse": "",
+  "notes": ""
+}
+Laisse une chaîne vide si une information est absente.`;
 
-            const payload = {
-                contents: [
-                    {
-                        role: "user",
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{
                         parts: [
-                            {
-                                text: "Analyse cette image de carte de visite et extrais toutes les informations de contact visibles. Si un champ n'est pas présent sur la carte, renvoie une chaîne vide \"\". Sois précis sur le nom de l'entreprise, le nom de famille et le prénom."
-                            },
-                            {
-                                inlineData: {
-                                    mimeType: "image/jpeg",
-                                    data: base64Data
-                                }
-                            }
+                            { text: prompt },
+                            { inlineData: { mimeType: "image/jpeg", data: base64Data } }
                         ]
-                    }
-                ],
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                        type: "OBJECT",
-                        properties: {
-                            entreprise: { type: "STRING" },
-                            nom: { type: "STRING" },
-                            prenom: { type: "STRING" },
-                            poste: { type: "STRING" },
-                            email: { type: "STRING" },
-                            telephone: { type: "STRING" },
-                            siteWeb: { type: "STRING" },
-                            adresse: { type: "STRING" },
-                            notes: { type: "STRING" }
-                        },
-                        required: ["entreprise", "nom", "prenom", "poste", "email", "telephone", "siteWeb", "adresse", "notes"]
-                    }
-                }
+                    }],
+                    generationConfig: { responseMimeType: "application/json" }
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erreur API Gemini (${response.status})`);
+            }
+            const json = await response.json();
+            const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+            return JSON.parse(text);
+        }
+
+        function setAiBanner(type, text) {
+            const banner = document.getElementById("aiStatusBanner");
+            const label = document.getElementById("aiStatusText");
+            if (!text) {
+                banner.classList.add("hidden");
+                return;
+            }
+            const classes = {
+                success: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+                info: "bg-indigo-50 text-indigo-700 border border-indigo-200",
+                warning: "bg-amber-50 text-amber-800 border border-amber-200"
             };
+            banner.className = `rounded-xl px-3 py-2 text-xs font-medium flex items-center gap-2 ${classes[type] || classes.info}`;
+            label.textContent = text;
+            banner.classList.remove("hidden");
+        }
 
-            const delays = [1000, 2000, 4000, 8000, 16000];
-            for (let attempt = 0; attempt <= delays.length; attempt++) {
-                try {
-                    const response = await fetch(apiUrl, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(payload)
-                    });
-
-                    if (!response.ok) {
-                        if (attempt < delays.length && (response.status === 429 || response.status >= 500)) {
-                            await new Promise(r => setTimeout(r, delays[attempt]));
-                            continue;
-                        }
-                        throw new Error(`Erreur API (${response.status})`);
-                    }
-
-                    const result = await response.json();
-                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                    if (!text) throw new Error("Réponse vide de l'IA.");
-                    return JSON.parse(text);
-                } catch (err) {
-                    if (attempt < delays.length) {
-                        await new Promise(r => setTimeout(r, delays[attempt]));
-                        continue;
-                    }
-                    throw err;
+        async function runAiExtractionInModal() {
+            if (!currentModalImageDataUrl) return;
+            const overlay = document.getElementById("aiLoadingOverlay");
+            overlay.classList.remove("hidden");
+            setAiBanner(null, "");
+            try {
+                const extracted = await extractCardDataWithGemini(currentModalImageDataUrl);
+                if (extracted) {
+                    if (extracted.entreprise) document.getElementById("fieldEntreprise").value = extracted.entreprise;
+                    if (extracted.nom) document.getElementById("fieldNom").value = extracted.nom;
+                    if (extracted.prenom) document.getElementById("fieldPrenom").value = extracted.prenom;
+                    if (extracted.poste) document.getElementById("fieldPoste").value = extracted.poste;
+                    if (extracted.email) document.getElementById("fieldEmail").value = extracted.email;
+                    if (extracted.telephone) document.getElementById("fieldTelephone").value = extracted.telephone;
+                    if (extracted.siteWeb) document.getElementById("fieldSiteWeb").value = extracted.siteWeb;
+                    if (extracted.adresse) document.getElementById("fieldAdresse").value = extracted.adresse;
+                    if (extracted.notes) document.getElementById("fieldNotes").value = extracted.notes;
+                    updateModalFileNamePreview();
+                    setAiBanner("success", "Coordonnées extraites automatiquement par l'IA.");
+                } else {
+                    setAiBanner("info", "Saisie manuelle prête : complétez les champs pour classer la carte.");
                 }
+            } catch (err) {
+                setAiBanner("warning", "Extraction IA indisponible. Vous pouvez compléter les champs manuellement.");
+            } finally {
+                overlay.classList.add("hidden");
             }
         }
 
         // =====================================================================
-        // 5. GÉNÉRATION DE CARTE D'EXEMPLE (AVEC IMAGE CANVAS RÉALISTE)
+        // 6. EXPORTS ZIP & CSV
         // =====================================================================
+        function buildCsvContent(cards) {
+            const headers = ["Entreprise", "Nom", "Prenom", "Poste", "Email", "Telephone", "SiteWeb", "Adresse", "Notes", "Fichier"];
+            const escapeCsv = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+            const rows = cards.map(c => [
+                c.entreprise, c.nom, c.prenom, c.poste, c.email, c.telephone, c.siteWeb, c.adresse, c.notes, c.fileName || buildCardFileName(c)
+            ].map(escapeCsv).join(";"));
+            return "\uFEFF" + [headers.join(";"), ...rows].join("\r\n");
+        }
 
-        function generateSampleCardImage(sample, accentColor) {
+        function exportCsv() {
+            if (!state.cards.length) {
+                showToast("Aucune carte à exporter en CSV.", "warning");
+                return;
+            }
+            const csv = buildCsvContent(state.cards);
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+            downloadBlob(blob, "ScanCardPro_Contacts.csv");
+            showToast("Fichier CSV téléchargé.", "success");
+        }
+
+        async function exportZip() {
+            if (!state.cards.length) {
+                showToast("Aucune carte à exporter en ZIP.", "warning");
+                return;
+            }
+            try {
+                const zip = new JSZip();
+                const root = zip.folder("Cartes_de_Visite");
+                root.file("contacts.csv", buildCsvContent(state.cards));
+
+                for (const card of state.cards) {
+                    const folderName = sanitizeFilePart(card.entreprise, "Sans_Entreprise");
+                    const fileName = card.fileName || buildCardFileName(card);
+                    const subFolder = root.folder(folderName);
+                    if (card.imageDataUrl && card.imageDataUrl.includes(",")) {
+                        const base64 = card.imageDataUrl.split(",")[1];
+                        subFolder.file(fileName, base64, { base64: true });
+                    }
+                    subFolder.file(fileName.replace(/\.jpg$/i, ".vcf"), generateVCardString(card));
+                }
+
+                const blob = await zip.generateAsync({ type: "blob" });
+                downloadBlob(blob, "ScanCardPro_Dossiers_Entreprises.zip");
+                showToast("Archive ZIP triée par dossiers téléchargée !", "success");
+            } catch (err) {
+                showToast("Erreur lors de la création de l'archive ZIP.", "error");
+            }
+        }
+
+        // =====================================================================
+        // 7. GÉNÉRATION DE CARTES D'EXEMPLE RÉALISTES
+        // =====================================================================
+        const SAMPLE_CARDS = [
+            {
+                entreprise: "Atelier Nova",
+                nom: "Moreau",
+                prenom: "Claire",
+                poste: "Directrice Artistique",
+                email: "claire.moreau@atelier-nova.fr",
+                telephone: "+33 6 42 18 90 31",
+                siteWeb: "www.atelier-nova.fr",
+                adresse: "28 Rue de Turenne, 75003 Paris",
+                notes: "Rencontrée au salon Design & Tech",
+                accent: "#4f46e5"
+            },
+            {
+                entreprise: "Helios Energie",
+                nom: "Bernard",
+                prenom: "Lucas",
+                poste: "Responsable Partenariats",
+                email: "l.bernard@helios-energie.fr",
+                telephone: "+33 6 71 29 44 10",
+                siteWeb: "www.helios-energie.fr",
+                adresse: "15 Cours de l'Intendance, 33000 Bordeaux",
+                notes: "Projet solaire Q3",
+                accent: "#059669"
+            },
+            {
+                entreprise: "Atelier Nova",
+                nom: "Lefevre",
+                prenom: "Thomas",
+                poste: "Lead Développeur",
+                email: "thomas.lefevre@atelier-nova.fr",
+                telephone: "+33 6 58 03 77 12",
+                siteWeb: "www.atelier-nova.fr",
+                adresse: "28 Rue de Turenne, 75003 Paris",
+                notes: "Contact technique",
+                accent: "#0284c7"
+            }
+        ];
+
+        function generateSampleCardImage(sample) {
             const canvas = document.createElement("canvas");
             canvas.width = 720;
             canvas.height = 420;
             const ctx = canvas.getContext("2d");
 
-            // Fond blanc épuré
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, 720, 420);
 
-            // Bandeau latéral coloré
-            ctx.fillStyle = accentColor;
-            ctx.fillRect(0, 0, 26, 420);
+            ctx.fillStyle = sample.accent || "#4f46e5";
+            ctx.fillRect(0, 0, 22, 420);
 
-            // Entreprise
-            ctx.fillStyle = accentColor;
-            ctx.font = "bold 26px Inter, sans-serif";
-            ctx.fillText(sample.entreprise.toUpperCase(), 60, 82);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(22, 0, 698, 110);
 
-            // Nom & Prénom
+            ctx.fillStyle = sample.accent || "#4f46e5";
+            ctx.font = "bold 30px Inter, sans-serif";
+            ctx.fillText(sample.entreprise.toUpperCase(), 58, 68);
+
             ctx.fillStyle = "#0f172a";
-            ctx.font = "bold 36px Inter, sans-serif";
-            ctx.fillText(`${sample.prenom} ${sample.nom}`, 60, 165);
+            ctx.font = "bold 34px Inter, sans-serif";
+            ctx.fillText(`${sample.prenom} ${sample.nom}`, 58, 178);
 
-            // Poste
-            ctx.fillStyle = "#475569";
+            ctx.fillStyle = "#64748b";
             ctx.font = "500 20px Inter, sans-serif";
-            ctx.fillText(sample.poste, 60, 200);
+            ctx.fillText(sample.poste, 58, 212);
 
-            // Ligne séparatrice
-            ctx.fillStyle = "#e2e8f0";
-            ctx.fillRect(60, 232, 600, 2);
-
-            // Coordonnées
             ctx.fillStyle = "#334155";
-            ctx.font = "18px Inter, sans-serif";
-            ctx.fillText(`Tél : ${sample.telephone}`, 60, 275);
-            ctx.fillText(`Email : ${sample.email}`, 60, 308);
-            ctx.fillText(`Web : ${sample.siteWeb}`, 60, 341);
-            ctx.fillText(sample.adresse, 60, 374);
+            ctx.font = "400 18px Inter, sans-serif";
+            ctx.fillText(`Tel : ${sample.telephone}`, 58, 280);
+            ctx.fillText(`Email : ${sample.email}`, 58, 312);
+            ctx.fillText(`Web : ${sample.siteWeb}`, 58, 344);
+            ctx.fillStyle = "#64748b";
+            ctx.font = "400 16px Inter, sans-serif";
+            ctx.fillText(sample.adresse, 58, 382);
 
-            return canvas.toDataURL("image/jpeg", 0.88);
+            return canvas.toDataURL("image/jpeg", 0.9);
         }
 
         async function addSampleCard() {
-            const samples = [
-                {
-                    entreprise: "Atelier Lumière",
-                    nom: "Moreau",
-                    prenom: "Claire",
-                    poste: "Directrice Artistique",
-                    email: "claire.moreau@atelier-lumiere.fr",
-                    telephone: "+33 6 45 89 12 34",
-                    siteWeb: "www.atelier-lumiere.fr",
-                    adresse: "18 Rue des Archives, 75004 Paris",
-                    notes: "Rencontrée au salon du design",
-                    color: "#4f46e5"
-                },
-                {
-                    entreprise: "NovaTech Pyrénées",
-                    nom: "Dupont",
-                    prenom: "Thomas",
-                    poste: "Ingénieur Commercial",
-                    email: "t.dupont@novatech-pyrenees.fr",
-                    telephone: "+33 5 59 12 45 67",
-                    siteWeb: "www.novatech-pyrenees.fr",
-                    adresse: "4 Avenue de l'Université, 64000 Pau",
-                    notes: "Intéressé par un partenariat Q2",
-                    color: "#059669"
-                },
-                {
-                    entreprise: "Atelier Lumière",
-                    nom: "Bernard",
-                    prenom: "Lucas",
-                    poste: "Chef de Projet Digital",
-                    email: "lucas.bernard@atelier-lumiere.fr",
-                    telephone: "+33 6 78 21 90 11",
-                    siteWeb: "www.atelier-lumiere.fr",
-                    adresse: "18 Rue des Archives, 75004 Paris",
-                    notes: "Contact technique",
-                    color: "#4f46e5"
-                }
-            ];
-
-            const sample = samples[state.cards.length % samples.length];
-            const imageDataUrl = generateSampleCardImage(sample, sample.color);
+            const sample = SAMPLE_CARDS[state.cards.length % SAMPLE_CARDS.length];
             const card = {
-                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
                 entreprise: sample.entreprise,
                 nom: sample.nom,
                 prenom: sample.prenom,
@@ -1178,891 +1293,237 @@
                 siteWeb: sample.siteWeb,
                 adresse: sample.adresse,
                 notes: sample.notes,
-                imageDataUrl: imageDataUrl,
-                fileName: buildCardFileName(sample.entreprise, sample.nom, sample.prenom),
-                syncStatus: syncSettings.webhookEnabled ? "pending" : "local",
-                createdAt: Date.now()
+                imageDataUrl: generateSampleCardImage(sample),
+                createdAt: Date.now(),
+                syncStatus: "none"
             };
-
-            await dbPutCard(card);
-
-            if (syncSettings.webhookEnabled && syncSettings.webhookUrl.trim()) {
-                const ok = await sendContactToWebhook("upsert", card);
-                card.syncStatus = ok ? "synced" : "error";
-                await dbPutCard(card);
-            }
-
-            await loadAllCards();
-            showToast(`Carte d'exemple ajoutée dans « ${sample.entreprise} »`, "success");
+            card.fileName = buildCardFileName(card);
+            card.syncStatus = await syncCardToWebhook("upsert", card);
+            await putCardInDb(card);
+            state.cards.push(card);
+            renderAll();
+            showToast(`Carte "${card.entreprise} — ${card.prenom} ${card.nom}" ajoutée !`, "success");
         }
 
         // =====================================================================
-        // 6. RENDU DE L'INTERFACE (SIDEBAR + CARTES)
+        // 8. RENDU DE L'INTERFACE (DOSSIERS + CARTES GRILLE/LISTE)
         // =====================================================================
-
-        function renderSidebar() {
-            const folderList = document.getElementById("folderList");
-            const folderCountBadge = document.getElementById("folderCountBadge");
-
-            const companyMap = new Map();
-            let withoutCompanyCount = 0;
-
-            state.cards.forEach(c => {
-                const ent = (c.entreprise || "").trim();
-                if (!ent) {
-                    withoutCompanyCount++;
-                } else {
-                    companyMap.set(ent, (companyMap.get(ent) || 0) + 1);
+        function getFilteredAndSortedCards() {
+            const q = state.searchQuery.trim().toLowerCase();
+            let list = state.cards.filter(card => {
+                if (state.activeFolder !== "__ALL__") {
+                    const folderName = (card.entreprise || "Sans entreprise").trim();
+                    if (folderName !== state.activeFolder) return false;
                 }
+                if (!q) return true;
+                const haystack = [
+                    card.entreprise, card.nom, card.prenom, card.poste,
+                    card.email, card.telephone, card.adresse, card.notes
+                ].join(" ").toLowerCase();
+                return haystack.includes(q);
             });
 
-            const sortedCompanies = Array.from(companyMap.keys()).sort((a, b) =>
-                a.localeCompare(b, "fr", { sensitivity: "base" })
-            );
+            list.sort((a, b) => {
+                if (state.sortBy === "date") return (b.createdAt || 0) - (a.createdAt || 0);
+                const valA = String(a[state.sortBy] || "").toLowerCase();
+                const valB = String(b[state.sortBy] || "").toLowerCase();
+                return valA.localeCompare(valB, "fr");
+            });
+            return list;
+        }
 
-            folderCountBadge.textContent = sortedCompanies.length;
+        function renderFolders() {
+            const folderList = document.getElementById("folderList");
+            const folderMap = new Map();
+            state.cards.forEach(c => {
+                const name = (c.entreprise || "Sans entreprise").trim();
+                folderMap.set(name, (folderMap.get(name) || 0) + 1);
+            });
 
-            if (
-                state.activeFolder !== "__ALL__" &&
-                state.activeFolder !== "__NONE__" &&
-                !companyMap.has(state.activeFolder)
-            ) {
+            const sortedFolders = Array.from(folderMap.entries()).sort((a, b) => a[0].localeCompare(b[0], "fr"));
+            document.getElementById("folderCountBadge").textContent = String(sortedFolders.length);
+
+            if (state.activeFolder !== "__ALL__" && !folderMap.has(state.activeFolder)) {
                 state.activeFolder = "__ALL__";
             }
 
-            let html = "";
-            const allActive = state.activeFolder === "__ALL__";
-            html += `
-                <button data-folder="__ALL__" class="folder-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                    allActive ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-100"
-                }">
-                    <span class="flex items-center gap-2.5 truncate">
-                        <i data-lucide="layers" class="w-4 h-4 shrink-0 ${allActive ? "text-indigo-600" : "text-slate-400"}"></i>
-                        <span class="truncate">Tous les contacts</span>
-                    </span>
-                    <span class="text-xs px-2 py-0.5 rounded-full ${allActive ? "bg-indigo-100 text-indigo-700 font-semibold" : "bg-slate-100 text-slate-500"}">${state.cards.length}</span>
-                </button>
-            `;
+            const renderBtn = (key, label, count, icon) => {
+                const active = state.activeFolder === key;
+                return `
+                    <button type="button" data-folder="${escapeHtml(key)}" class="folder-item-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm transition-all ${active ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-600 hover:bg-slate-100 font-medium"}">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <i data-lucide="${icon}" class="w-4 h-4 shrink-0 ${active ? "text-indigo-600" : "text-slate-400"}"></i>
+                            <span class="truncate">${escapeHtml(label)}</span>
+                        </span>
+                        <span class="text-xs px-2 py-0.5 rounded-full ${active ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-500"}">${count}</span>
+                    </button>
+                `;
+            };
 
-            if (sortedCompanies.length > 0 || withoutCompanyCount > 0) {
+            let html = renderBtn("__ALL__", "Tous les contacts", state.cards.length, "layers");
+            if (sortedFolders.length > 0) {
                 html += `<div class="my-2 border-t border-slate-100"></div>`;
-            }
-
-            sortedCompanies.forEach(company => {
-                const isActive = state.activeFolder === company;
-                const count = companyMap.get(company);
-                html += `
-                    <button data-folder="${escapeHtml(company)}" class="folder-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
-                        isActive ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-100"
-                    }">
-                        <span class="flex items-center gap-2.5 truncate">
-                            <i data-lucide="${isActive ? "folder-open" : "folder"}" class="w-4 h-4 shrink-0 ${isActive ? "text-indigo-600" : "text-amber-500"}"></i>
-                            <span class="truncate">${escapeHtml(company)}</span>
-                        </span>
-                        <span class="text-xs px-2 py-0.5 rounded-full shrink-0 ${isActive ? "bg-indigo-100 text-indigo-700 font-semibold" : "bg-slate-100 text-slate-500"}">${count}</span>
-                    </button>
-                `;
-            });
-
-            if (withoutCompanyCount > 0) {
-                const noneActive = state.activeFolder === "__NONE__";
-                html += `
-                    <button data-folder="__NONE__" class="folder-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
-                        noneActive ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"
-                    }">
-                        <span class="flex items-center gap-2.5 truncate">
-                            <i data-lucide="folder-x" class="w-4 h-4 shrink-0 ${noneActive ? "text-indigo-600" : "text-slate-400"}"></i>
-                            <span class="truncate italic">Sans entreprise</span>
-                        </span>
-                        <span class="text-xs px-2 py-0.5 rounded-full shrink-0 ${noneActive ? "bg-indigo-100 text-indigo-700 font-semibold" : "bg-slate-100 text-slate-500"}">${withoutCompanyCount}</span>
-                    </button>
-                `;
+                html += sortedFolders.map(([name, count]) => renderBtn(name, name, count, "folder")).join("");
             }
 
             folderList.innerHTML = html;
             lucide.createIcons({ root: folderList });
 
-            folderList.querySelectorAll(".folder-btn").forEach(btn => {
+            folderList.querySelectorAll(".folder-item-btn").forEach(btn => {
                 btn.addEventListener("click", () => {
-                    state.activeFolder = btn.getAttribute("data-folder");
-                    renderAll();
+                    state.activeFolder = btn.dataset.folder;
                     closeMobileSidebar();
+                    renderAll();
                 });
             });
         }
 
-        function getSyncStatusBadgeHtml(status) {
+        function renderSyncPill(status) {
             if (status === "synced") {
-                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Synchronisé sur le téléphone via Webhook">
-                    <i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-600"></i>
-                    <span>Synchronisé</span>
-                </span>`;
-            }
-            if (status === "pending") {
-                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200" title="En attente de synchronisation">
-                    <i data-lucide="clock" class="w-3 h-3 text-amber-600"></i>
-                    <span>En attente</span>
-                </span>`;
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="check" class="w-3 h-3"></i>Sync Cloud</span>`;
             }
             if (status === "error") {
-                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200" title="Erreur lors de l'envoi au Webhook">
-                    <i data-lucide="alert-circle" class="w-3 h-3 text-rose-600"></i>
-                    <span>Erreur sync</span>
-                </span>`;
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200"><i data-lucide="alert-circle" class="w-3 h-3"></i>Erreur Sync</span>`;
             }
-            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-500" title="Enregistré localement">
-                <i data-lucide="hard-drive" class="w-3 h-3"></i>
-                <span>Local</span>
-            </span>`;
-        }
-
-        function getFilteredAndSortedCards() {
-            let list = [...state.cards];
-
-            if (state.activeFolder === "__NONE__") {
-                list = list.filter(c => !(c.entreprise && c.entreprise.trim()));
-            } else if (state.activeFolder !== "__ALL__") {
-                list = list.filter(c => (c.entreprise || "").trim() === state.activeFolder);
-            }
-
-            const q = state.searchQuery.trim().toLowerCase();
-            if (q) {
-                list = list.filter(c => {
-                    const haystack = [
-                        c.entreprise, c.nom, c.prenom, c.poste, c.email, c.telephone, c.siteWeb, c.adresse, c.notes, c.fileName
-                    ].join(" ").toLowerCase();
-                    return haystack.includes(q);
-                });
-            }
-
-            list.sort((a, b) => {
-                if (state.sortBy === "date") {
-                    return (b.createdAt || 0) - (a.createdAt || 0);
-                }
-                if (state.sortBy === "nom") {
-                    return (a.nom || "zzz").localeCompare(b.nom || "zzz", "fr", { sensitivity: "base" }) ||
-                           (a.prenom || "zzz").localeCompare(b.prenom || "zzz", "fr", { sensitivity: "base" });
-                }
-                if (state.sortBy === "prenom") {
-                    return (a.prenom || "zzz").localeCompare(b.prenom || "zzz", "fr", { sensitivity: "base" }) ||
-                           (a.nom || "zzz").localeCompare(b.nom || "zzz", "fr", { sensitivity: "base" });
-                }
-                // Par défaut : Entreprise puis Nom puis Prénom
-                return (a.entreprise || "zzz").localeCompare(b.entreprise || "zzz", "fr", { sensitivity: "base" }) ||
-                       (a.nom || "zzz").localeCompare(b.nom || "zzz", "fr", { sensitivity: "base" }) ||
-                       (a.prenom || "zzz").localeCompare(b.prenom || "zzz", "fr", { sensitivity: "base" });
-            });
-
-            return list;
+            return "";
         }
 
         function renderCards() {
             const container = document.getElementById("cardsContainer");
-            const titleEl = document.getElementById("activeFolderTitle");
-            const subtitleEl = document.getElementById("activeFolderSubtitle");
             const filtered = getFilteredAndSortedCards();
 
-            if (state.activeFolder === "__ALL__") {
-                titleEl.textContent = "Tous les contacts";
-            } else if (state.activeFolder === "__NONE__") {
-                titleEl.textContent = "Sans entreprise";
-            } else {
-                titleEl.textContent = state.activeFolder;
-            }
-            subtitleEl.textContent = `${filtered.length} carte${filtered.length > 1 ? "s" : ""}`;
+            document.getElementById("activeFolderTitle").textContent =
+                state.activeFolder === "__ALL__" ? "Tous les contacts" : state.activeFolder;
+            document.getElementById("activeFolderSubtitle").textContent =
+                `${filtered.length} carte${filtered.length > 1 ? "s" : ""} affichée${filtered.length > 1 ? "s" : ""}`;
 
-            // État vide global
-            if (state.cards.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-white border border-slate-200 rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto mt-4 shadow-xs">
-                        <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
-                            <i data-lucide="scan-line" class="w-8 h-8"></i>
-                        </div>
-                        <h3 class="text-lg font-bold text-slate-900">Aucune carte de visite enregistrée</h3>
-                        <p class="text-sm text-slate-500 mt-2 leading-relaxed">
-                            Scannez ou importez une carte de visite : l'IA extrait les coordonnées, renomme la photo, la classe dans le dossier de l'entreprise et la synchronise vers votre téléphone.
-                        </p>
-                        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                            <button id="emptyScanBtn" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all">
-                                <i data-lucide="camera" class="w-4 h-4"></i>
-                                <span>Scanner une carte</span>
-                            </button>
-                            <button id="emptySampleBtn" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-indigo-700 bg-indigo-50 rounded-xl hover:bg-indigo-100 transition-all">
-                                <i data-lucide="sparkles" class="w-4 h-4"></i>
-                                <span>Ajouter une carte d'exemple</span>
-                            </button>
-                        </div>
-                    </div>
-                `;
-                lucide.createIcons({ root: container });
-                document.getElementById("emptyScanBtn").addEventListener("click", () => document.getElementById("cameraInput").click());
-                document.getElementById("emptySampleBtn").addEventListener("click", addSampleCard);
-                return;
-            }
-
-            // État vide de recherche
             if (filtered.length === 0) {
                 container.innerHTML = `
-                    <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-                        <i data-lucide="search-x" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
-                        <h3 class="text-base font-semibold text-slate-800">Aucun contact trouvé</h3>
-                        <p class="text-sm text-slate-500 mt-1">Essayez une autre recherche ou changez de dossier.</p>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center flex flex-col items-center justify-center">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                            <i data-lucide="contact" class="w-7 h-7"></i>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-800">Aucune carte de visite trouvée</h3>
+                        <p class="text-xs text-slate-500 mt-1 max-w-md">Scannez une carte avec votre appareil photo, importez une image ou ajoutez une carte d'exemple pour tester le classement automatique.</p>
+                        <button type="button" id="emptyAddSampleBtn" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>Ajouter une carte d'exemple</span>
+                        </button>
                     </div>
                 `;
                 lucide.createIcons({ root: container });
+                document.getElementById("emptyAddSampleBtn")?.addEventListener("click", addSampleCard);
                 return;
             }
 
-            // Vue Grille
             if (state.viewMode === "grid") {
                 container.innerHTML = `
-                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                        ${filtered.map(c => {
-                            const fullName = [c.prenom, c.nom].filter(Boolean).join(" ") || "Contact sans nom";
-                            const company = getFolderName(c.entreprise);
-                            return `
-                                <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col">
-                                    <!-- Aperçu photo de la carte -->
-                                    <div class="relative aspect-[16/9] bg-slate-100 border-b border-slate-100 overflow-hidden group cursor-pointer preview-img-btn" data-img-id="${c.id}">
-                                        <img src="${c.imageDataUrl}" alt="${escapeHtml(fullName)}" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200">
-                                        <div class="absolute top-2.5 left-2.5">
-                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-semibold backdrop-blur-xs">
-                                                <i data-lucide="folder" class="w-3 h-3 text-amber-400"></i>
-                                                <span class="truncate max-w-[140px]">${escapeHtml(company)}</span>
-                                            </span>
-                                        </div>
-                                        <div class="absolute top-2.5 right-2.5">
-                                            ${getSyncStatusBadgeHtml(c.syncStatus)}
-                                        </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                        ${filtered.map(card => `
+                            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col">
+                                <div class="relative aspect-[1.75/1] bg-slate-100 overflow-hidden cursor-pointer group" data-action="lightbox" data-id="${escapeHtml(card.id)}">
+                                    <img src="${card.imageDataUrl || ""}" alt="${escapeHtml(card.entreprise)}" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200">
+                                    <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-semibold backdrop-blur-xs max-w-[75%] truncate">
+                                        ${escapeHtml(card.entreprise || "Sans entreprise")}
                                     </div>
-
-                                    <!-- Contenu de la fiche -->
-                                    <div class="p-4 flex-1 flex flex-col gap-3">
-                                        <div>
-                                            <h3 class="font-bold text-slate-900 text-base truncate">${escapeHtml(fullName)}</h3>
-                                            <p class="text-xs text-slate-500 truncate">${escapeHtml(c.poste || "Poste non renseigné")}</p>
-                                            <p class="text-[11px] font-mono text-slate-400 truncate mt-1" title="Nom du fichier">${escapeHtml(c.fileName || "")}</p>
-                                        </div>
-
-                                        <div class="space-y-1.5 text-xs text-slate-600 pt-2 border-t border-slate-100 flex-1">
-                                            ${c.telephone ? `
-                                                <div class="flex items-center gap-2 truncate">
-                                                    <i data-lucide="phone" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-                                                    <a href="tel:${escapeHtml(c.telephone.replace(/\s+/g, ""))}" class="hover:text-indigo-600 font-medium truncate">${escapeHtml(c.telephone)}</a>
-                                                </div>
-                                            ` : ""}
-                                            ${c.email ? `
-                                                <div class="flex items-center gap-2 truncate">
-                                                    <i data-lucide="mail" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
-                                                    <a href="mailto:${escapeHtml(c.email)}" class="hover:text-indigo-600 truncate">${escapeHtml(c.email)}</a>
-                                                </div>
-                                            ` : ""}
-                                            ${c.adresse ? `
-                                                <div class="flex items-start gap-2">
-                                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"></i>
-                                                    <span class="line-clamp-1">${escapeHtml(c.adresse)}</span>
-                                                </div>
-                                            ` : ""}
-                                        </div>
-
-                                        <!-- Actions rapides Téléphone + Édition/Suppression -->
-                                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                                            <div class="flex items-center gap-1.5">
-                                                <button data-vcf-id="${c.id}" class="vcf-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors" title="Envoyer / Mettre à jour ce contact sur le téléphone (.vcf)">
-                                                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
-                                                    <span>Sync (.vcf)</span>
-                                                </button>
-                                                <button data-qr-id="${c.id}" class="qr-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors" title="Afficher le QR Code vCard à scanner avec le téléphone">
-                                                    <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-                                                    <span>QR Code</span>
-                                                </button>
-                                            </div>
-                                            <div class="flex items-center gap-1">
-                                                <button data-edit-id="${c.id}" class="edit-btn p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Modifier">
-                                                    <i data-lucide="pencil" class="w-4 h-4"></i>
-                                                </button>
-                                                <button data-delete-id="${c.id}" class="delete-btn p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Supprimer">
-                                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                                </button>
-                                            </div>
-                                        </div>
+                                    <div class="absolute bottom-2 right-2 p-1.5 rounded-lg bg-slate-900/60 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                                     </div>
-                                </article>
-                            `;
-                        }).join("")}
+                                </div>
+                                <div class="p-4 flex-1 flex flex-col gap-2.5">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml([card.prenom, card.nom].filter(Boolean).join(" ") || "Sans nom")}</h3>
+                                            <p class="text-xs text-slate-500 truncate">${escapeHtml(card.poste || "Poste non précisé")}</p>
+                                        </div>
+                                        ${renderSyncPill(card.syncStatus)}
+                                    </div>
+                                    <div class="space-y-1 text-xs text-slate-600">
+                                        ${card.telephone ? `<a href="tel:${escapeHtml(card.telephone)}" class="flex items-center gap-2 hover:text-indigo-600 truncate"><i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><span>${escapeHtml(card.telephone)}</span></a>` : ""}
+                                        ${card.email ? `<a href="mailto:${escapeHtml(card.email)}" class="flex items-center gap-2 hover:text-indigo-600 truncate"><i data-lucide="mail" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><span class="truncate">${escapeHtml(card.email)}</span></a>` : ""}
+                                        ${card.adresse ? `<div class="flex items-center gap-2 text-slate-500 truncate"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><span class="truncate">${escapeHtml(card.adresse)}</span></div>` : ""}
+                                    </div>
+                                    <p class="text-[10px] font-mono text-slate-400 truncate mt-auto pt-1">${escapeHtml(card.fileName || buildCardFileName(card))}</p>
+                                </div>
+                                <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" data-action="vcf" data-id="${escapeHtml(card.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors" title="Envoyer vers le téléphone (.vcf)">
+                                            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                                            <span>Sync (.vcf)</span>
+                                        </button>
+                                        <button type="button" data-action="qr" data-id="${escapeHtml(card.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors" title="Afficher le QR Code contact">
+                                            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                                            <span>QR</span>
+                                        </button>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" data-action="edit" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-white rounded-lg transition-colors" title="Modifier">
+                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                        <button type="button" data-action="delete" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-white rounded-lg transition-colors" title="Supprimer">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </article>
+                        `).join("")}
                     </div>
                 `;
             } else {
-                // Vue Liste
                 container.innerHTML = `
-                    <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                                        <th class="py-3 px-4">Contact</th>
-                                        <th class="py-3 px-4">Entreprise</th>
-                                        <th class="py-3 px-4 hidden md:table-cell">Coordonnées</th>
-                                        <th class="py-3 px-4 hidden sm:table-cell">Statut Sync</th>
-                                        <th class="py-3 px-4 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 text-sm">
-                                    ${filtered.map(c => {
-                                        const fullName = [c.prenom, c.nom].filter(Boolean).join(" ") || "Contact sans nom";
-                                        const company = getFolderName(c.entreprise);
-                                        return `
-                                            <tr class="hover:bg-slate-50/80 transition-colors">
-                                                <td class="py-3 px-4">
-                                                    <div class="flex items-center gap-3">
-                                                        <img src="${c.imageDataUrl}" alt="${escapeHtml(fullName)}" data-img-id="${c.id}" class="preview-img-btn w-12 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shrink-0">
-                                                        <div class="min-w-0">
-                                                            <div class="font-semibold text-slate-900 truncate">${escapeHtml(fullName)}</div>
-                                                            <div class="text-xs text-slate-500 truncate">${escapeHtml(c.poste || "")}</div>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td class="py-3 px-4">
-                                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                                                        <i data-lucide="folder" class="w-3 h-3 text-amber-500"></i>
-                                                        ${escapeHtml(company)}
-                                                    </span>
-                                                </td>
-                                                <td class="py-3 px-4 hidden md:table-cell text-xs text-slate-600">
-                                                    ${c.telephone ? `<div class="font-medium">${escapeHtml(c.telephone)}</div>` : ""}
-                                                    ${c.email ? `<div class="text-slate-500 truncate max-w-[200px]">${escapeHtml(c.email)}</div>` : ""}
-                                                </td>
-                                                <td class="py-3 px-4 hidden sm:table-cell">
-                                                    ${getSyncStatusBadgeHtml(c.syncStatus)}
-                                                </td>
-                                                <td class="py-3 px-4 text-right whitespace-nowrap">
-                                                    <button data-vcf-id="${c.id}" class="vcf-btn p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg" title="Sync Téléphone (.vcf)">
-                                                        <i data-lucide="smartphone" class="w-4 h-4"></i>
-                                                    </button>
-                                                    <button data-qr-id="${c.id}" class="qr-btn p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg" title="QR Code">
-                                                        <i data-lucide="qr-code" class="w-4 h-4"></i>
-                                                    </button>
-                                                    <button data-edit-id="${c.id}" class="edit-btn p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg" title="Modifier">
-                                                        <i data-lucide="pencil" class="w-4 h-4"></i>
-                                                    </button>
-                                                    <button data-delete-id="${c.id}" class="delete-btn p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Supprimer">
-                                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        `;
-                                    }).join("")}
-                                </tbody>
-                            </table>
-                        </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
+                        ${filtered.map(card => `
+                            <div class="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+                                <div class="flex items-center gap-3.5 min-w-0">
+                                    <img src="${card.imageDataUrl || ""}" alt="${escapeHtml(card.entreprise)}" data-action="lightbox" data-id="${escapeHtml(card.id)}" class="w-16 h-10 rounded-lg object-cover border border-slate-200 cursor-pointer shrink-0">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml([card.prenom, card.nom].filter(Boolean).join(" ") || "Sans nom")}</span>
+                                            <span class="px-2 py-0.5 text-[11px] font-semibold bg-indigo-50 text-indigo-700 rounded-md">${escapeHtml(card.entreprise || "Sans entreprise")}</span>
+                                            ${renderSyncPill(card.syncStatus)}
+                                        </div>
+                                        <p class="text-xs text-slate-500 truncate mt-0.5">
+                                            ${[card.poste, card.telephone, card.email].filter(Boolean).map(escapeHtml).join(" • ") || "Aucune coordonnée"}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                                    <button type="button" data-action="vcf" data-id="${escapeHtml(card.id)}" class="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg">Sync (.vcf)</button>
+                                    <button type="button" data-action="qr" data-id="${escapeHtml(card.id)}" class="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg" title="QR Code"><i data-lucide="qr-code" class="w-4 h-4"></i></button>
+                                    <button type="button" data-action="edit" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg" title="Modifier"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                                    <button type="button" data-action="delete" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Supprimer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                </div>
+                            </div>
+                        `).join("")}
                     </div>
                 `;
             }
 
             lucide.createIcons({ root: container });
+            attachCardActionHandlers(container);
+        }
 
-            // Écouteurs des boutons sur chaque carte
-            container.querySelectorAll(".preview-img-btn").forEach(el => {
+        function attachCardActionHandlers(container) {
+            container.querySelectorAll("[data-action]").forEach(el => {
                 el.addEventListener("click", () => {
-                    const card = state.cards.find(c => c.id === el.getAttribute("data-img-id"));
-                    if (card) {
-                        document.getElementById("fullImagePreview").src = card.imageDataUrl;
-                        document.getElementById("fullImageCaption").textContent = `${getFolderName(card.entreprise)} / ${card.fileName}`;
-                        const modal = document.getElementById("imageModal");
-                        modal.classList.remove("hidden");
-                        modal.classList.add("flex");
-                    }
-                });
-            });
-            container.querySelectorAll(".vcf-btn").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    const card = state.cards.find(c => c.id === btn.getAttribute("data-vcf-id"));
-                    if (card) downloadSingleVcf(card);
-                });
-            });
-            container.querySelectorAll(".qr-btn").forEach(btn => {
-                btn.addEventListener("click", () => openQrModal(btn.getAttribute("data-qr-id")));
-            });
-            container.querySelectorAll(".edit-btn").forEach(btn => {
-                btn.addEventListener("click", () => openEditModal(btn.getAttribute("data-edit-id")));
-            });
-            container.querySelectorAll(".delete-btn").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    state.pendingDeleteId = btn.getAttribute("data-delete-id");
-                    const modal = document.getElementById("confirmModal");
-                    modal.classList.remove("hidden");
-                    modal.classList.add("flex");
-                });
-            });
-        }
+                    const action = el.dataset.action;
+                    const id = el.dataset.id;
+                    const card = state.cards.find(c => c.id === id);
+                    if (!card) return;
 
-        function renderAll() {
-            renderSidebar();
-            renderCards();
-        }
-
-        // =====================================================================
-        // 7. FLUX SCAN / IMPORT / ÉDITION / SAUVEGARDE
-        // =====================================================================
-
-        async function handleIncomingFiles(fileList) {
-            const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
-            document.getElementById("cameraInput").value = "";
-            document.getElementById("fileInput").value = "";
-
-            if (files.length === 0) {
-                showToast("Veuillez sélectionner au moins une image valide.", "error");
-                return;
-            }
-            state.scanQueue = files;
-            state.currentQueueIndex = 0;
-            await processNextInQueue();
-        }
-
-        async function processNextInQueue() {
-            const file = state.scanQueue[state.currentQueueIndex];
-            if (!file) {
-                closeScanModal();
-                return;
-            }
-
-            document.getElementById("editCardId").value = "";
-            document.getElementById("scanModalTitle").textContent = "Nouvelle carte de visite (Scan IA)";
-            const queueBadge = document.getElementById("scanQueueBadge");
-            if (state.scanQueue.length > 1) {
-                queueBadge.textContent = `Carte ${state.currentQueueIndex + 1} sur ${state.scanQueue.length}`;
-                queueBadge.classList.remove("hidden");
-                document.getElementById("saveCardBtnText").textContent =
-                    state.currentQueueIndex < state.scanQueue.length - 1 ? "Enregistrer et suivante" : "Enregistrer et terminer";
-            } else {
-                queueBadge.classList.add("hidden");
-                document.getElementById("saveCardBtnText").textContent = "Enregistrer";
-            }
-
-            resetCardForm();
-            openScanModal();
-            setAiLoadingState(true);
-
-            try {
-                const compressedDataUrl = await compressImageFile(file);
-                state.currentImageDataUrl = compressedDataUrl;
-                document.getElementById("modalImagePreview").src = compressedDataUrl;
-
-                const base64 = compressedDataUrl.split(",")[1];
-                const extracted = await analyzeBusinessCardWithGemini(base64);
-                fillCardForm(extracted);
-                updateModalFilePreview();
-                showToast("Informations extraites automatiquement !", "success");
-            } catch (err) {
-                showToast("Analyse IA indisponible. Vous pouvez remplir la fiche manuellement.", "info");
-            } finally {
-                setAiLoadingState(false);
-            }
-        }
-
-        function setAiLoadingState(loading) {
-            state.isAnalyzing = loading;
-            document.getElementById("aiLoadingOverlay").classList.toggle("hidden", !loading);
-            document.getElementById("saveCardBtn").disabled = loading;
-        }
-
-        function resetCardForm() {
-            ["Entreprise", "Nom", "Prenom", "Poste", "Email", "Telephone", "SiteWeb", "Adresse", "Notes"].forEach(f => {
-                document.getElementById(`field${f}`).value = "";
-            });
-            updateModalFilePreview();
-        }
-
-        function fillCardForm(data) {
-            document.getElementById("fieldEntreprise").value = data.entreprise || "";
-            document.getElementById("fieldNom").value = data.nom || "";
-            document.getElementById("fieldPrenom").value = data.prenom || "";
-            document.getElementById("fieldPoste").value = data.poste || "";
-            document.getElementById("fieldEmail").value = data.email || "";
-            document.getElementById("fieldTelephone").value = data.telephone || "";
-            document.getElementById("fieldSiteWeb").value = data.siteWeb || "";
-            document.getElementById("fieldAdresse").value = data.adresse || "";
-            document.getElementById("fieldNotes").value = data.notes || "";
-            updateModalFilePreview();
-        }
-
-        function updateModalFilePreview() {
-            const ent = document.getElementById("fieldEntreprise").value.trim();
-            const nom = document.getElementById("fieldNom").value.trim();
-            const prenom = document.getElementById("fieldPrenom").value.trim();
-            document.getElementById("previewFolderName").textContent = getFolderName(ent);
-            document.getElementById("previewFileName").textContent = buildCardFileName(ent, nom, prenom);
-        }
-
-        function openScanModal() {
-            const modal = document.getElementById("scanModal");
-            modal.classList.remove("hidden");
-            modal.classList.add("flex");
-            updateHeaderSyncBadge();
-        }
-
-        function closeScanModal() {
-            const modal = document.getElementById("scanModal");
-            modal.classList.add("hidden");
-            modal.classList.remove("flex");
-            state.scanQueue = [];
-            state.currentQueueIndex = 0;
-        }
-
-        function openEditModal(id) {
-            const card = state.cards.find(c => c.id === id);
-            if (!card) return;
-            document.getElementById("editCardId").value = card.id;
-            document.getElementById("scanModalTitle").textContent = "Modifier la carte de visite";
-            document.getElementById("scanQueueBadge").classList.add("hidden");
-            document.getElementById("saveCardBtnText").textContent = "Mettre à jour";
-            state.currentImageDataUrl = card.imageDataUrl;
-            document.getElementById("modalImagePreview").src = card.imageDataUrl;
-            fillCardForm(card);
-            setAiLoadingState(false);
-            openScanModal();
-        }
-
-        async function saveCardFromForm() {
-            if (state.isAnalyzing) return;
-
-            const editId = document.getElementById("editCardId").value;
-            const existing = editId ? state.cards.find(c => c.id === editId) : null;
-
-            const entreprise = document.getElementById("fieldEntreprise").value.trim();
-            const nom = document.getElementById("fieldNom").value.trim();
-            const prenom = document.getElementById("fieldPrenom").value.trim();
-
-            const card = {
-                id: editId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
-                entreprise,
-                nom,
-                prenom,
-                poste: document.getElementById("fieldPoste").value.trim(),
-                email: document.getElementById("fieldEmail").value.trim(),
-                telephone: document.getElementById("fieldTelephone").value.trim(),
-                siteWeb: document.getElementById("fieldSiteWeb").value.trim(),
-                adresse: document.getElementById("fieldAdresse").value.trim(),
-                notes: document.getElementById("fieldNotes").value.trim(),
-                imageDataUrl: state.currentImageDataUrl,
-                fileName: buildCardFileName(entreprise, nom, prenom),
-                syncStatus: syncSettings.webhookEnabled && syncSettings.webhookUrl.trim() ? "pending" : "local",
-                createdAt: existing ? existing.createdAt : Date.now()
-            };
-
-            try {
-                // 1. Sauvegarde locale IndexedDB
-                await dbPutCard(card);
-
-                // 2. Mode 1 : Sync Automatique Cloud (Webhook)
-                if (syncSettings.webhookEnabled && syncSettings.webhookUrl.trim()) {
-                    const ok = await sendContactToWebhook("upsert", card);
-                    card.syncStatus = ok ? "synced" : "error";
-                    await dbPutCard(card);
-                    if (ok) {
-                        showToast(`Contact synchronisé automatiquement sur le téléphone !`, "success");
-                    } else {
-                        showToast(`Enregistré localement (erreur Webhook).`, "error");
-                    }
-                } else {
-                    showToast(editId ? "Contact mis à jour." : `Classé dans « ${getFolderName(entreprise)} »`, "success");
-                }
-
-                // 3. Mode 2 : Auto-téléchargement vCard (.vcf) pour mobile
-                if (syncSettings.autoVcf) {
-                    downloadSingleVcf(card);
-                }
-
-                await loadAllCards();
-
-                if (editId) {
-                    closeScanModal();
-                } else {
-                    state.currentQueueIndex++;
-                    if (state.currentQueueIndex < state.scanQueue.length) {
-                        await processNextInQueue();
-                    } else {
-                        closeScanModal();
-                    }
-                }
-            } catch (err) {
-                showToast("Erreur lors de l'enregistrement.", "error");
-            }
-        }
-
-        // =====================================================================
-        // 8. EXPORTS V1 : ZIP PAR DOSSIERS D'ENTREPRISE + CSV
-        // =====================================================================
-
-        function buildCsvContent(cardsList) {
-            const headers = ["Entreprise", "Nom", "Prénom", "Poste", "Téléphone", "Email", "Site Web", "Adresse", "Notes", "Fichier Image"];
-            const escapeCsv = (val) => `"${String(val || "").replace(/"/g, '""')}"`;
-            const rows = cardsList.map(c => [
-                c.entreprise, c.nom, c.prenom, c.poste, c.telephone, c.email, c.siteWeb, c.adresse, c.notes, c.fileName
-            ].map(escapeCsv).join(";"));
-            return "\uFEFF" + [headers.join(";"), ...rows].join("\r\n");
-        }
-
-        function exportToCsv() {
-            if (state.cards.length === 0) {
-                showToast("Aucune carte à exporter.", "info");
-                return;
-            }
-            const sorted = [...state.cards].sort((a, b) =>
-                (a.entreprise || "zzz").localeCompare(b.entreprise || "zzz", "fr", { sensitivity: "base" }) ||
-                (a.nom || "zzz").localeCompare(b.nom || "zzz", "fr", { sensitivity: "base" })
-            );
-            triggerDownload(buildCsvContent(sorted), `ScanCardPro_Contacts_${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8;");
-            showToast("Fichier contacts.csv téléchargé.", "success");
-        }
-
-        async function exportToZip() {
-            if (state.cards.length === 0) {
-                showToast("Aucune carte à exporter dans l'archive ZIP.", "info");
-                return;
-            }
-            try {
-                const zip = new JSZip();
-                const sorted = [...state.cards].sort((a, b) =>
-                    (a.entreprise || "zzz").localeCompare(b.entreprise || "zzz", "fr", { sensitivity: "base" }) ||
-                    (a.nom || "zzz").localeCompare(b.nom || "zzz", "fr", { sensitivity: "base" })
-                );
-
-                // Ajouter contacts.csv à la racine
-                zip.file("contacts.csv", buildCsvContent(sorted));
-
-                // Ajouter chaque image dans le dossier de son entreprise
-                const usedPaths = new Set();
-                sorted.forEach(c => {
-                    if (!c.imageDataUrl) return;
-                    const folderName = sanitizeFilePart(getFolderName(c.entreprise)) || "Sans_entreprise";
-                    let fileName = c.fileName || buildCardFileName(c.entreprise, c.nom, c.prenom);
-                    let fullPath = `${folderName}/${fileName}`;
-
-                    let counter = 2;
-                    while (usedPaths.has(fullPath)) {
-                        fullPath = `${folderName}/${fileName.replace(/\.jpg$/i, "")}_${counter}.jpg`;
-                        counter++;
-                    }
-                    usedPaths.add(fullPath);
-
-                    const base64Data = c.imageDataUrl.split(",")[1];
-                    zip.file(fullPath, base64Data, { base64: true });
-                });
-
-                const blob = await zip.generateAsync({ type: "blob" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `ScanCardPro_Dossiers_${new Date().toISOString().slice(0, 10)}.zip`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-
-                showToast("Archive ZIP (dossiers + photos + CSV) téléchargée !", "success");
-            } catch (err) {
-                showToast("Erreur lors de la création de l'archive ZIP.", "error");
-            }
-        }
-
-        // =====================================================================
-        // 9. SIDEBAR MOBILE & INITIALISATION DES ÉVÉNEMENTS
-        // =====================================================================
-
-        function openMobileSidebar() {
-            document.getElementById("sidebar").classList.remove("-translate-x-full");
-            document.getElementById("sidebarOverlay").classList.remove("hidden");
-        }
-        function closeMobileSidebar() {
-            document.getElementById("sidebar").classList.add("-translate-x-full");
-            document.getElementById("sidebarOverlay").classList.add("hidden");
-        }
-
-        function initEvents() {
-            // Scan & Import
-            document.getElementById("scanCameraBtn").addEventListener("click", () => document.getElementById("cameraInput").click());
-            document.getElementById("importFileBtn").addEventListener("click", () => document.getElementById("fileInput").click());
-            document.getElementById("cameraInput").addEventListener("change", (e) => {
-                if (e.target.files.length) handleIncomingFiles(e.target.files);
-            });
-            document.getElementById("fileInput").addEventListener("change", (e) => {
-                if (e.target.files.length) handleIncomingFiles(e.target.files);
-            });
-
-            // Drag & Drop
-            const dropZone = document.getElementById("dropZone");
-            dropZone.addEventListener("click", () => document.getElementById("fileInput").click());
-            ["dragenter", "dragover"].forEach(evt => {
-                dropZone.addEventListener(evt, (e) => {
-                    e.preventDefault();
-                    dropZone.classList.add("drag-active");
-                });
-            });
-            ["dragleave", "drop"].forEach(evt => {
-                dropZone.addEventListener(evt, (e) => {
-                    e.preventDefault();
-                    dropZone.classList.remove("drag-active");
-                });
-            });
-            dropZone.addEventListener("drop", (e) => {
-                if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
-            });
-
-            // Boutons carte d'exemple
-            document.getElementById("addSampleBtnTop").addEventListener("click", (e) => {
-                e.stopPropagation();
-                addSampleCard();
-            });
-            document.getElementById("addSampleBtnSidebar").addEventListener("click", () => {
-                closeMobileSidebar();
-                addSampleCard();
-            });
-
-            // Recherche, Tri, Vue
-            const searchInput = document.getElementById("searchInput");
-            const clearSearchBtn = document.getElementById("clearSearchBtn");
-            searchInput.addEventListener("input", (e) => {
-                state.searchQuery = e.target.value;
-                clearSearchBtn.classList.toggle("hidden", !state.searchQuery);
-                renderCards();
-            });
-            clearSearchBtn.addEventListener("click", () => {
-                searchInput.value = "";
-                state.searchQuery = "";
-                clearSearchBtn.classList.add("hidden");
-                renderCards();
-            });
-
-            document.getElementById("sortSelect").addEventListener("change", (e) => {
-                state.sortBy = e.target.value;
-                renderCards();
-            });
-
-            const viewGridBtn = document.getElementById("viewGridBtn");
-            const viewListBtn = document.getElementById("viewListBtn");
-            viewGridBtn.addEventListener("click", () => {
-                state.viewMode = "grid";
-                viewGridBtn.className = "p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all";
-                viewListBtn.className = "p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
-                renderCards();
-            });
-            viewListBtn.addEventListener("click", () => {
-                state.viewMode = "list";
-                viewListBtn.className = "p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all";
-                viewGridBtn.className = "p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
-                renderCards();
-            });
-
-            // Exports Desktop & Mobile
-            document.getElementById("exportZipBtn").addEventListener("click", exportToZip);
-            document.getElementById("exportCsvBtn").addEventListener("click", exportToCsv);
-            document.getElementById("exportAllVcfBtn").addEventListener("click", exportAllToVcf);
-            document.getElementById("exportZipBtnMobile").addEventListener("click", () => { closeMobileSidebar(); exportToZip(); });
-            document.getElementById("exportCsvBtnMobile").addEventListener("click", () => { closeMobileSidebar(); exportToCsv(); });
-            document.getElementById("exportAllVcfBtnMobile").addEventListener("click", () => { closeMobileSidebar(); exportAllToVcf(); });
-
-            // Sidebar mobile
-            document.getElementById("mobileMenuBtn").addEventListener("click", openMobileSidebar);
-            document.getElementById("closeSidebarBtn").addEventListener("click", closeMobileSidebar);
-            document.getElementById("sidebarOverlay").addEventListener("click", closeMobileSidebar);
-
-            // Modale Scan / Édition
-            ["fieldEntreprise", "fieldNom", "fieldPrenom"].forEach(id => {
-                document.getElementById(id).addEventListener("input", updateModalFilePreview);
-            });
-            document.getElementById("closeScanModalBtn").addEventListener("click", closeScanModal);
-            document.getElementById("cancelScanModalBtn").addEventListener("click", closeScanModal);
-            document.getElementById("saveCardBtn").addEventListener("click", saveCardFromForm);
-
-            // Modale Sync Téléphone
-            document.getElementById("openSyncModalBtn").addEventListener("click", () => {
-                document.getElementById("webhookEnabledToggle").checked = syncSettings.webhookEnabled;
-                document.getElementById("webhookUrlInput").value = syncSettings.webhookUrl;
-                document.getElementById("autoVcfToggle").checked = syncSettings.autoVcf;
-                updatePendingSyncCounter();
-                const modal = document.getElementById("syncModal");
-                modal.classList.remove("hidden");
-                modal.classList.add("flex");
-            });
-            document.getElementById("closeSyncModalBtn").addEventListener("click", () => {
-                const modal = document.getElementById("syncModal");
-                modal.classList.add("hidden");
-                modal.classList.remove("flex");
-            });
-            document.getElementById("testWebhookBtn").addEventListener("click", testWebhookConnection);
-            document.getElementById("syncPendingBtn").addEventListener("click", syncAllPendingContacts);
-            document.getElementById("saveSyncSettingsBtn").addEventListener("click", () => {
-                syncSettings.webhookEnabled = document.getElementById("webhookEnabledToggle").checked;
-                syncSettings.webhookUrl = document.getElementById("webhookUrlInput").value.trim();
-                syncSettings.autoVcf = document.getElementById("autoVcfToggle").checked;
-                saveSyncSettingsToStorage();
-                const modal = document.getElementById("syncModal");
-                modal.classList.add("hidden");
-                modal.classList.remove("flex");
-                showToast("Réglages de synchronisation téléphone enregistrés.", "success");
-            });
-
-            // Modale QR Code
-            document.getElementById("closeQrModalBtn").addEventListener("click", () => {
-                const modal = document.getElementById("qrModal");
-                modal.classList.add("hidden");
-                modal.classList.remove("flex");
-            });
-            document.getElementById("qrDownloadVcfBtn").addEventListener("click", () => {
-                const card = state.cards.find(c => c.id === state.currentQrCardId);
-                if (card) downloadSingleVcf(card);
-            });
-
-            // Modale Lightbox Image
-            document.getElementById("closeImageModalBtn").addEventListener("click", () => {
-                const modal = document.getElementById("imageModal");
-                modal.classList.add("hidden");
-                modal.classList.remove("flex");
-            });
-            document.getElementById("imageModal").addEventListener("click", (e) => {
-                if (e.target.id === "imageModal") {
-                    e.target.classList.add("hidden");
-                    e.target.classList.remove("flex");
-                }
-            });
-
-            // Modale Confirmation Suppression
-            document.getElementById("confirmCancelBtn").addEventListener("click", () => {
-                state.pendingDeleteId = null;
-                const modal = document.getElementById("confirmModal");
-                modal.classList.add("hidden");
-                modal.classList.remove("flex");
-            });
-            document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
-                if (state.pendingDeleteId) {
-                    const cardToDelete = state.cards.find(c => c.id === state.pendingDeleteId);
-                    await dbDeleteCard(state.pendingDeleteId);
-                    if (cardToDelete && syncSettings.webhookEnabled && syncSettings.webhookUrl.trim()) {
-                        await sendContactToWebhook("delete", cardToDelete);
-                    }
-                    state.pendingDeleteId = null;
-                    const modal = document.getElementById("confirmModal");
-                    modal.classList.add("hidden");
-                    modal.classList.remove("flex");
-                    await loadAllCards();
-                    showToast("Carte supprimée.", "info");
-                }
-            });
-        }
-
-        // --- Démarrage ---
-        window.addEventListener("DOMContentLoaded", async () => {
-            lucide.createIcons();
-            loadSyncSettings();
-            initEvents();
-            try {
-                await openDatabase();
-                await loadAllCards();
-            } catch (err) {
-                showToast("Erreur d'ouverture de la base locale IndexedDB.", "error");
-            }
-        });
-    </script>
-</body>
-</html>
+                    if (action === "lightbox") {
+                        document.getElementById("lightboxImage").src = card.imageDataUrl || "";
+                        document.getElementById("lightboxCaption").textContent = `${card.entreprise || ""} — ${[card.prenom, card.nom].filter(Boolean).join(" ")}`;
+                        document.getElementById("lightboxModal").classList.remove("hidden");
+                    } else if (action === "vcf") {
+                        downloadSingleVcf(card);
+                        showToast("Fiche contact .vcf prête pour votre téléphone.", "success");
+                    } else if (action === "qr") {
+                        openQrModal(card);
+                    } else if (action === "edit") {
+                        openCardModalForEdit(card);
+                    } else if (action === "delete") {
+                        pendingDeleteId = card.id;
+                        document.getElementById("deleteModalDesc").textContent =
+                            `Voulez-vous vraiment supprimer la carte de ${[card.prenom, card.nom].filter(Boolean).join(" ") || card.entreprise} ?`;
+                        document.getElementById("deleteModal").classList.remove("hidden
