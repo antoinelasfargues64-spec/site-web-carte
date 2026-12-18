@@ -9,6 +9,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .fade-in { animation: fadeIn 0.2s ease-in-out; }
@@ -263,17 +264,22 @@
         <input type="hidden" id="editCardId" />
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Photo de la carte</label>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Photo de la carte (remplissage auto OCR)</label>
           <label for="cardImageInput"
             class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-4 cursor-pointer bg-slate-50 transition">
             <img id="imagePreview" class="hidden max-h-40 rounded-lg mb-2 object-contain" alt="Aperçu" />
             <div id="uploadPlaceholder" class="text-center">
               <i data-lucide="camera" class="w-6 h-6 text-indigo-500 mx-auto mb-1"></i>
               <p class="text-xs font-semibold text-slate-700">Prendre une photo ou importer une image</p>
-              <p class="text-[11px] text-slate-400">JPG, PNG, WEBP</p>
+              <p class="text-[11px] text-slate-400">JPG, PNG, WEBP — lecture automatique des champs</p>
             </div>
             <input type="file" id="cardImageInput" accept="image/*" capture="environment" class="hidden" />
           </label>
+        </div>
+
+        <div id="ocrStatus" class="hidden text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+          <span id="ocrStatusText">Analyse de la carte en cours...</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -442,6 +448,120 @@
         h = Math.imul(h, 16777619);
       }
       return (h >>> 0).toString(16);
+    }
+
+    // ===================== LECTURE AUTOMATIQUE DE CARTE (OCR) =====================
+    function parseBusinessCardText(rawText) {
+      const lines = rawText
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l.length > 1);
+
+      const fullText = lines.join("\n");
+
+      // 1. E-mail
+      const emailMatch = fullText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+      const email = emailMatch ? emailMatch[0] : "";
+
+      // 2. Téléphone
+      const phoneMatch = fullText.match(/(?:\+|00)?\d[\d\s.\-()]{7,}\d/);
+      const phone = phoneMatch ? phoneMatch[0].replace(/\s{2,}/g, " ").trim() : "";
+
+      // 3. Entreprise via nom de domaine e-mail si professionnel
+      let company = "";
+      if (email && !/@(gmail|yahoo|outlook|hotmail|icloud|orange|wanadoo|free|sfr|laposte)\./i.test(email)) {
+        const domain = email.split("@")[1].split(".")[0];
+        company = domain.charAt(0).toUpperCase() + domain.slice(1);
+      }
+
+      const textLines = lines.filter(l => {
+        if (email && l.includes(email)) return false;
+        if (phone && l.replace(/\D/g, "").includes(phone.replace(/\D/g, ""))) return false;
+        if (/https?:\/\/|www\.|\.fr\b|\.com\b/i.test(l)) return false;
+        return true;
+      });
+
+      // 4. Poste / Fonction
+      const titleRegex = /(directeur|directrice|manager|gérant|président|fondateur|chef|responsable|consultant|ingénieur|commercial|architecte|ceo|cto|cfo|founder|director|head|lead|développeur|avocat|expert|chargé)/i;
+      let title = "";
+      let titleIdx = -1;
+      textLines.forEach((l, i) => {
+        if (!title && titleRegex.test(l)) {
+          title = l;
+          titleIdx = i;
+        }
+      });
+
+      // 5. Prénom & Nom
+      let firstName = "";
+      let lastName = "";
+      for (let i = 0; i < textLines.length; i++) {
+        if (i === titleIdx) continue;
+        const words = textLines[i].split(/\s+/).filter(w => /^[A-Za-zÀ-ÖØ-öø-ÿ'-]+$/.test(w));
+        if (words.length === 2 || words.length === 3) {
+          firstName = words[0];
+          lastName = words.slice(1).join(" ");
+          break;
+        }
+      }
+
+      if (!company) {
+        const fallbackCompany = textLines.find(l => l !== title && l !== `${firstName} ${lastName}`.trim());
+        if (fallbackCompany) company = fallbackCompany;
+      }
+
+      return { company, firstName, lastName, title, phone, email, rawText };
+    }
+
+    async function runCardOCR(dataUrl) {
+      const statusBox = document.getElementById("ocrStatus");
+      const statusText = document.getElementById("ocrStatusText");
+
+      if (typeof Tesseract === "undefined") {
+        showToast("Module OCR indisponible. Saisie manuelle possible.", true);
+        return;
+      }
+
+      statusBox.classList.remove("hidden");
+      statusText.textContent = "Lecture de la carte de visite en cours...";
+
+      try {
+        const result = await Tesseract.recognize(dataUrl, "fra+eng", {
+          logger: m => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              statusText.textContent = `Analyse OCR : ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const parsed = parseBusinessCardText(result.data.text || "");
+
+        if (parsed.company && !document.getElementById("fieldCompany").value) {
+          document.getElementById("fieldCompany").value = parsed.company;
+        }
+        if (parsed.firstName && !document.getElementById("fieldFirstName").value) {
+          document.getElementById("fieldFirstName").value = parsed.firstName;
+        }
+        if (parsed.lastName && !document.getElementById("fieldLastName").value) {
+          document.getElementById("fieldLastName").value = parsed.lastName;
+        }
+        if (parsed.title && !document.getElementById("fieldTitle").value) {
+          document.getElementById("fieldTitle").value = parsed.title;
+        }
+        if (parsed.phone && !document.getElementById("fieldPhone").value) {
+          document.getElementById("fieldPhone").value = parsed.phone;
+        }
+        if (parsed.email && !document.getElementById("fieldEmail").value) {
+          document.getElementById("fieldEmail").value = parsed.email;
+        }
+
+        statusText.textContent = "Champs pré-remplis automatiquement — vérifiez avant d'enregistrer.";
+        showToast("Informations extraites de la carte !");
+      } catch (err) {
+        console.error("Erreur OCR :", err);
+        statusText.textContent = "Lecture automatique impossible. Vous pouvez saisir les champs manuellement.";
+        showToast("Erreur lors de la lecture OCR", true);
+      }
     }
 
     // ===================== AUTHENTIFICATION LOCALE =====================
@@ -846,6 +966,7 @@
       pendingImageDataUrl = "";
       document.getElementById("imagePreview").classList.add("hidden");
       document.getElementById("uploadPlaceholder").classList.remove("hidden");
+      document.getElementById("ocrStatus").classList.add("hidden");
       document.getElementById("cardModal").classList.remove("hidden");
     }
 
@@ -859,6 +980,7 @@
       document.getElementById("fieldPhone").value = card.phone || "";
       document.getElementById("fieldEmail").value = card.email || "";
       document.getElementById("fieldNotes").value = card.notes || "";
+      document.getElementById("ocrStatus").classList.add("hidden");
       pendingImageDataUrl = card.image || "";
       if (pendingImageDataUrl) {
         document.getElementById("imagePreview").src = pendingImageDataUrl;
@@ -964,21 +1086,23 @@
         showToast("Fichier global .vcf prêt pour votre téléphone !");
       };
 
-      // Modale Carte
+      // Modale Carte + OCR automatique
       document.getElementById("closeCardModal").onclick = () => document.getElementById("cardModal").classList.add("hidden");
       document.getElementById("cancelCardBtn").onclick = () => document.getElementById("cardModal").classList.add("hidden");
       document.getElementById("cardImageInput").onchange = (e) => {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (ev) => {
+        reader.onload = async (ev) => {
           pendingImageDataUrl = ev.target.result;
           document.getElementById("imagePreview").src = pendingImageDataUrl;
           document.getElementById("imagePreview").classList.remove("hidden");
           document.getElementById("uploadPlaceholder").classList.add("hidden");
+          await runCardOCR(pendingImageDataUrl);
         };
         reader.readAsDataURL(file);
       };
+
       document.getElementById("cardForm").onsubmit = async (e) => {
         e.preventDefault();
         const id = document.getElementById("editCardId").value || "c_" + Date.now();
