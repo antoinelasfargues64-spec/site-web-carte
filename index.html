@@ -134,11 +134,33 @@
             Scanner / Ajouter
           </button>
 
-          <div class="flex items-center gap-2 pl-2 ml-1 border-l border-slate-200">
-            <div id="userAvatar" class="w-8 h-8 rounded-full bg-slate-800 text-white text-xs font-bold flex items-center justify-center">U</div>
-            <button id="logoutBtn" title="Se déconnecter" class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
-              <i data-lucide="log-out" class="w-4 h-4"></i>
+          <!-- MENU OPTIONS UTILISATEUR -->
+          <div class="relative pl-2 ml-1 border-l border-slate-200 flex items-center gap-1.5">
+            <button id="optionsMenuBtn" title="Options du compte"
+              class="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-slate-100 transition">
+              <div id="userAvatar" class="w-8 h-8 rounded-full bg-slate-800 text-white text-xs font-bold flex items-center justify-center">U</div>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500"></i>
             </button>
+
+            <div id="optionsDropdown" class="hidden absolute right-0 top-12 w-60 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 fade-in">
+              <div class="px-3.5 py-2 border-b border-slate-100">
+                <p id="dropdownUserName" class="text-xs font-bold text-slate-900 truncate">Utilisateur</p>
+                <p id="dropdownUserEmail" class="text-[11px] text-slate-500 truncate">compte@local</p>
+              </div>
+              <button id="menuOptionsModalBtn" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
+                Options du compte
+              </button>
+              <button id="menuLogoutBtn" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                <i data-lucide="log-out" class="w-4 h-4 text-slate-400"></i>
+                Se déconnecter
+              </button>
+              <div class="my-1 border-t border-slate-100"></div>
+              <button id="menuDeleteAccountBtn" class="w-full px-3.5 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                Supprimer mon compte
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -186,6 +208,44 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- ===================== MODALE OPTIONS DU COMPTE ===================== -->
+  <div id="accountOptionsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-indigo-600"></i>
+          Options du compte
+        </h3>
+        <button id="closeAccountOptionsModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <p class="text-[11px] font-bold uppercase text-slate-400 mb-1">Compte connecté</p>
+          <p id="modalUserName" class="text-sm font-bold text-slate-900"></p>
+          <p id="modalUserEmail" class="text-xs text-slate-600"></p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2.5">
+          <p class="text-xs font-bold uppercase text-red-700 flex items-center gap-1.5">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            Zone de danger
+          </p>
+          <p class="text-xs text-red-700/90">
+            La suppression de votre compte effacera définitivement vos identifiants ainsi que toutes vos cartes de visite enregistrées.
+          </p>
+          <button id="confirmDeleteAccountBtn"
+            class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            Supprimer définitivement mon compte
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ===================== MODALE AJOUT / ÉDITION ===================== -->
@@ -445,7 +505,11 @@
       currentUser = user;
       document.getElementById("authScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
-      document.getElementById("userAvatar").textContent = (user.name || user.email).slice(0, 2).toUpperCase();
+      document.getElementById("userAvatar").textContent = (user.name || user.email || "U").slice(0, 2).toUpperCase();
+      document.getElementById("dropdownUserName").textContent = user.name || "Utilisateur";
+      document.getElementById("dropdownUserEmail").textContent = user.email || "";
+      document.getElementById("modalUserName").textContent = user.name || "Utilisateur";
+      document.getElementById("modalUserEmail").textContent = user.email || "";
       updateHeaderSyncBadge();
       loadCards();
     }
@@ -455,9 +519,26 @@
       sessionStorage.removeItem(TOKEN_KEY);
       currentUser = null;
       cards = [];
+      document.getElementById("optionsDropdown").classList.add("hidden");
+      document.getElementById("accountOptionsModal").classList.add("hidden");
       document.getElementById("appScreen").classList.add("hidden");
       document.getElementById("authScreen").classList.remove("hidden");
       document.getElementById("authForm").reset();
+    }
+
+    async function handleDeleteAccount() {
+      const ok = confirm("Voulez-vous vraiment supprimer définitivement votre compte et toutes vos cartes de visite ?");
+      if (!ok) return;
+      try {
+        await apiFetch("/api/account", { method: "DELETE" });
+        if (currentUser && currentUser.uid) {
+          localStorage.removeItem(`scancard_sync_${currentUser.uid}`);
+        }
+        logout();
+        showAuthAlert("Votre compte et toutes vos données ont été supprimés.", false);
+      } catch (err) {
+        showToast(err.message || "Erreur lors de la suppression du compte", true);
+      }
     }
 
     async function loadCards() {
@@ -764,6 +845,7 @@
     document.addEventListener("DOMContentLoaded", async () => {
       lucide.createIcons();
 
+      // Auth
       document.getElementById("tabLogin").onclick = () => setAuthMode("login");
       document.getElementById("tabRegister").onclick = () => setAuthMode("register");
       document.getElementById("authForm").onsubmit = handleAuthSubmit;
@@ -775,8 +857,35 @@
       document.getElementById("forgotPwdBtn").onclick = () => {
         showAuthAlert("Les comptes sont enregistrés dans data.json sur votre serveur local.", false);
       };
-      document.getElementById("logoutBtn").onclick = logout;
 
+      // Menu Options utilisateur
+      const optionsBtn = document.getElementById("optionsMenuBtn");
+      const optionsDropdown = document.getElementById("optionsDropdown");
+      optionsBtn.onclick = (e) => {
+        e.stopPropagation();
+        optionsDropdown.classList.toggle("hidden");
+      };
+      document.addEventListener("click", (e) => {
+        if (!optionsDropdown.contains(e.target) && !optionsBtn.contains(e.target)) {
+          optionsDropdown.classList.add("hidden");
+        }
+      });
+
+      document.getElementById("menuLogoutBtn").onclick = logout;
+      document.getElementById("menuOptionsModalBtn").onclick = () => {
+        optionsDropdown.classList.add("hidden");
+        document.getElementById("accountOptionsModal").classList.remove("hidden");
+      };
+      document.getElementById("closeAccountOptionsModal").onclick = () => {
+        document.getElementById("accountOptionsModal").classList.add("hidden");
+      };
+      document.getElementById("menuDeleteAccountBtn").onclick = () => {
+        optionsDropdown.classList.add("hidden");
+        handleDeleteAccount();
+      };
+      document.getElementById("confirmDeleteAccountBtn").onclick = handleDeleteAccount;
+
+      // App actions
       document.getElementById("addCardBtn").onclick = openAddModal;
       document.getElementById("emptyAddBtn").onclick = openAddModal;
       document.getElementById("addSampleBtn").onclick = addSampleCard;
@@ -863,12 +972,8 @@
 
       if (getToken()) {
         try {
-          const data = await apiFetch("/api/cards");
-          const payload = JSON.parse(atob(getToken().slice(0, 0) || "e30=") || "{}");
-          // Récupérer infos session via un appel léger ou garder l'écran connecté
-          startSession({ uid: "local_user", email: document.getElementById("authEmail").value || "Compte connecté", name: "Compte" });
-          cards = (data.cards || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          renderApp();
+          const me = await apiFetch("/api/me");
+          startSession(me.user);
         } catch {
           logout();
         }
