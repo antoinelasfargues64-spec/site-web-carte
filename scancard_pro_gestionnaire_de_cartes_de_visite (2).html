@@ -1,2275 +1,943 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ScanCard Pro — Cartes de Visite & Sync Téléphone</title>
-    <!-- Police Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- JSZip pour l'export ZIP par dossiers d'entreprise -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <!-- QRCode.js pour le transfert instantané PC -> Téléphone -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-                    },
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-        }
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in {
-            animation: fadeIn 0.2s ease-out forwards;
-        }
-        .drag-active {
-            border-color: #4f46e5 !important;
-            background-color: #eef2ff !important;
-        }
-        #qrCodeContainer img,
-        #qrCodeContainer canvas {
-            margin: 0 auto;
-            border-radius: 0.75rem;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScanCard Pro — Cartes de visite & Sync Téléphone</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- JSZip & FileSaver pour l'export ZIP -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .fade-in { animation: fadeIn 0.2s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    #qrcode img, #qrcode canvas { margin: 0 auto; border-radius: 0.5rem; }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
+<body class="bg-slate-50 text-slate-800 min-h-screen">
 
-    <!-- ===================================================================== -->
-    <!-- ÉCRAN DE CHARGEMENT AUTHENTIFICATION                                  -->
-    <!-- ===================================================================== -->
-    <div id="authLoadingScreen" class="fixed inset-0 z-[100] bg-slate-50 flex flex-col items-center justify-center p-6">
-        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md mb-4">
-            <i data-lucide="scan-line" class="w-6 h-6"></i>
+  <!-- ===================== ÉCRAN DE CONNEXION ===================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden fade-in">
+      <div class="p-6 bg-indigo-600 text-white text-center">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-white/20 flex items-center justify-center">
+          <i data-lucide="scan-line" class="w-6 h-6"></i>
         </div>
-        <div class="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
-        <p class="text-sm font-medium text-slate-600">Vérification de votre session...</p>
-    </div>
+        <h1 class="text-2xl font-bold tracking-tight">ScanCard Pro</h1>
+        <p class="text-indigo-100 text-sm mt-1">Classement auto & Synchronisation téléphone</p>
+      </div>
 
-    <!-- ===================================================================== -->
-    <!-- ÉCRAN DE CONNEXION / CRÉATION DE COMPTE (PLEIN ÉCRAN)                 -->
-    <!-- ===================================================================== -->
-    <div id="authScreen" class="hidden fixed inset-0 z-[90] bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 overflow-y-auto flex items-center justify-center p-4 sm:p-6">
-        <div class="w-full max-w-md my-auto animate-fade-in">
-            <!-- Logo & Titre -->
-            <div class="text-center mb-6">
-                <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/20 mx-auto mb-3">
-                    <i data-lucide="scan-line" class="w-7 h-7"></i>
-                </div>
-                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">ScanCard <span class="text-indigo-600">Pro</span></h1>
-                <p class="text-sm text-slate-500 mt-1">Connectez-vous pour accéder à vos cartes de visite</p>
-            </div>
-
-            <!-- Carte d'authentification -->
-            <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 overflow-hidden">
-                <!-- Onglets Connexion / Créer un compte -->
-                <div class="grid grid-cols-2 border-b border-slate-100 bg-slate-50/70 p-1.5 gap-1">
-                    <button type="button" id="tabLoginBtn" class="py-2.5 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-xs transition-all">
-                        Connexion
-                    </button>
-                    <button type="button" id="tabRegisterBtn" class="py-2.5 text-sm font-medium rounded-xl text-slate-500 hover:text-slate-800 transition-all">
-                        Créer un compte
-                    </button>
-                </div>
-
-                <div class="p-6 sm:p-7 space-y-5">
-                    <!-- Message d'erreur / succès -->
-                    <div id="authAlertBox" class="hidden rounded-xl p-3.5 text-xs font-medium flex items-start gap-2.5">
-                        <i id="authAlertIcon" data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
-                        <span id="authAlertText"></span>
-                    </div>
-
-                    <!-- Formulaire principal -->
-                    <form id="authForm" class="space-y-4">
-                        <!-- Nom / Prénom (Création de compte uniquement) -->
-                        <div id="authNameGroup" class="hidden">
-                            <label for="authFullName" class="block text-xs font-semibold text-slate-700 mb-1.5">Nom / Prénom</label>
-                            <div class="relative">
-                                <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                                <input type="text" id="authFullName" autocomplete="name" placeholder="Ex: Claire Moreau" class="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
-                            </div>
-                        </div>
-
-                        <!-- Adresse e-mail -->
-                        <div>
-                            <label for="authEmail" class="block text-xs font-semibold text-slate-700 mb-1.5">Adresse e-mail</label>
-                            <div class="relative">
-                                <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                                <input type="email" id="authEmail" required autocomplete="email" placeholder="vous@exemple.fr" class="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
-                            </div>
-                        </div>
-
-                        <!-- Mot de passe -->
-                        <div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <label for="authPassword" class="block text-xs font-semibold text-slate-700">Mot de passe</label>
-                                <button type="button" id="forgotPasswordBtn" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 hover:underline">
-                                    Mot de passe oublié ?
-                                </button>
-                            </div>
-                            <div class="relative">
-                                <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                                <input type="password" id="authPassword" required autocomplete="current-password" placeholder="••••••••" class="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
-                                <button type="button" id="togglePasswordBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Afficher ou masquer le mot de passe">
-                                    <i data-lucide="eye" class="w-4 h-4"></i>
-                                </button>
-                            </div>
-                            <!-- Indicateur de robustesse du mot de passe (Création de compte uniquement) -->
-                            <div id="passwordStrengthGroup" class="hidden mt-2 space-y-1">
-                                <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                                    <div id="passwordStrengthBar" class="h-full w-0 rounded-full transition-all duration-300 bg-rose-500"></div>
-                                </div>
-                                <div class="flex items-center justify-between text-[11px]">
-                                    <span class="text-slate-400">Robustesse du mot de passe</span>
-                                    <span id="passwordStrengthLabel" class="font-semibold text-slate-500">—</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Case à cocher Rester connecté (Connexion uniquement) -->
-                        <div id="authRememberGroup" class="flex items-center justify-between pt-0.5">
-                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                                <input type="checkbox" id="authRememberMe" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <span class="text-xs font-medium text-slate-600">Rester connecté</span>
-                            </label>
-                        </div>
-
-                        <!-- Confirmation mot de passe (Création de compte uniquement) -->
-                        <div id="authConfirmGroup" class="hidden">
-                            <label for="authConfirmPassword" class="block text-xs font-semibold text-slate-700 mb-1.5">Confirmer le mot de passe</label>
-                            <div class="relative">
-                                <i data-lucide="shield-check" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                                <input type="password" id="authConfirmPassword" autocomplete="new-password" placeholder="••••••••" class="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
-                                <button type="button" id="toggleConfirmPasswordBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Afficher ou masquer la confirmation">
-                                    <i data-lucide="eye" class="w-4 h-4"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Bouton de soumission -->
-                        <button type="submit" id="authSubmitBtn" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm shadow-indigo-600/20 transition-all active:scale-[0.99] disabled:opacity-60">
-                            <span id="authSubmitText">Se connecter</span>
-                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                        </button>
-                    </form>
-
-                    <!-- Formulaire dédié de réinitialisation de mot de passe -->
-                    <form id="resetPasswordForm" class="hidden space-y-4">
-                        <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl p-3 leading-relaxed">
-                            Saisissez l'adresse e-mail associée à votre compte pour réinitialiser votre mot de passe.
-                        </div>
-                        <div>
-                            <label for="resetEmail" class="block text-xs font-semibold text-slate-700 mb-1.5">Adresse e-mail</label>
-                            <div class="relative">
-                                <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                                <input type="email" id="resetEmail" required autocomplete="email" placeholder="vous@exemple.fr" class="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
-                            </div>
-                        </div>
-                        <button type="submit" id="resetSubmitBtn" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all disabled:opacity-60">
-                            <span>Envoyer le lien de réinitialisation</span>
-                            <i data-lucide="send" class="w-4 h-4"></i>
-                        </button>
-                        <button type="button" id="backToLoginBtn" class="w-full py-2 text-xs font-semibold text-slate-600 hover:text-indigo-600 transition-colors">
-                            ← Retour à la connexion
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <p class="text-center text-xs text-slate-400 mt-5">
-                Vos cartes de visite et réglages sont cloisonnés par compte utilisateur.
-            </p>
-        </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- APPLICATION PRINCIPALE (PROTÉGÉE PAR AUTHENTIFICATION)                -->
-    <!-- ===================================================================== -->
-    <div id="appShell" class="hidden flex-1 flex-col min-h-screen">
-
-        <!-- Inputs cachés pour caméra et import de fichiers -->
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
-        <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
-
-        <!-- ===================================================================== -->
-        <!-- EN-TÊTE PRINCIPAL                                                     -->
-        <!-- ===================================================================== -->
-        <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-            <div class="max-w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
-                <!-- Gauche : Menu mobile + Logo -->
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none shrink-0" aria-label="Ouvrir les dossiers">
-                        <i data-lucide="menu" class="w-5 h-5"></i>
-                    </button>
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-                            <i data-lucide="scan-line" class="w-5 h-5"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight tracking-tight truncate">ScanCard <span class="text-indigo-600">Pro</span></h1>
-                            <p class="text-[11px] text-slate-500 hidden sm:block">Dossiers Auto • Photos • Sync Téléphone</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Droite : Bouton Sync Téléphone + Exports + Scanner/Importer + Profil -->
-                <div class="flex items-center gap-1.5 sm:gap-2">
-                    <!-- Bouton Sync Téléphone avec indicateur d'état en direct -->
-                    <button id="openSyncModalBtn" class="inline-flex items-center gap-2 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border transition-all bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100" title="Configurer la synchronisation automatique vers votre téléphone">
-                        <i data-lucide="smartphone" class="w-4 h-4 text-indigo-600 shrink-0"></i>
-                        <span class="hidden md:inline">Sync Téléphone</span>
-                        <span id="headerSyncStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-600">
-                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                            <span class="hidden sm:inline">Non configuré</span>
-                        </span>
-                    </button>
-
-                    <!-- Boutons d'export (Desktop) -->
-                    <div class="hidden xl:flex items-center gap-1.5">
-                        <button id="exportAllVcfBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition-colors" title="Exporter tous les contacts dans un seul fichier vCard (.vcf) pour iOS/Android">
-                            <i data-lucide="smartphone-nfc" class="w-4 h-4 text-emerald-600"></i>
-                            <span>Tout vers Téléphone (.vcf)</span>
-                        </button>
-                        <button id="exportZipBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors" title="Télécharger l'archive ZIP triée par dossiers d'entreprise + contacts.csv">
-                            <i data-lucide="folder-archive" class="w-4 h-4 text-indigo-600"></i>
-                            <span>ZIP</span>
-                        </button>
-                        <button id="exportCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors" title="Exporter le tableau CSV">
-                            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
-                            <span>CSV</span>
-                        </button>
-                    </div>
-
-                    <!-- Bouton Scanner (Caméra) -->
-                    <button id="scanCameraBtn" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all active:scale-[0.98]">
-                        <i data-lucide="camera" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">Scanner</span>
-                    </button>
-
-                    <!-- Bouton Importer -->
-                    <button id="importFileBtn" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-all active:scale-[0.98]">
-                        <i data-lucide="upload" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">Importer</span>
-                    </button>
-
-                    <!-- Séparateur + Profil Utilisateur & Déconnexion -->
-                    <div class="flex items-center gap-2 pl-2 ml-0.5 border-l border-slate-200">
-                        <div class="flex items-center gap-2 min-w-0" title="Compte connecté">
-                            <div id="headerUserAvatar" class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 border border-indigo-200">
-                                U
-                            </div>
-                            <span id="headerUserName" class="hidden lg:block text-xs font-semibold text-slate-700 max-w-[130px] truncate">Utilisateur</span>
-                        </div>
-                        <button id="logoutBtn" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-colors" title="Se déconnecter">
-                            <i data-lucide="log-out" class="w-4 h-4"></i>
-                            <span class="hidden md:inline">Déconnexion</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </header>
-
-        <!-- ===================================================================== -->
-        <!-- CONTENEUR PRINCIPAL (SIDEBAR + CONTENU)                               -->
-        <!-- ===================================================================== -->
-        <div class="flex-1 flex relative max-w-full">
-
-            <!-- Overlay mobile pour la barre latérale -->
-            <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 hidden lg:hidden transition-opacity"></div>
-
-            <!-- Barre latérale : Arborescence des dossiers par Entreprise -->
-            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16">
-                <div class="p-4 border-b border-slate-100 flex items-center justify-between lg:hidden">
-                    <span class="font-semibold text-slate-800">Dossiers & Exports</span>
-                    <button id="closeSidebarBtn" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
-                        <i data-lucide="x" class="w-5 h-5"></i>
-                    </button>
-                </div>
-
-                <!-- Liste des dossiers -->
-                <div class="p-3 flex-1 overflow-y-auto">
-                    <div class="px-2 mb-2 flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dossiers Entreprises</span>
-                        <span id="folderCountBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
-                    </div>
-                    <nav id="folderList" class="space-y-1">
-                        <!-- Rempli dynamiquement -->
-                    </nav>
-                </div>
-
-                <!-- Actions d'export (Mobile/Tablette) + Exemple + Stockage -->
-                <div class="p-4 border-t border-slate-100 bg-slate-50/70 space-y-2.5">
-                    <div class="space-y-2 xl:hidden">
-                        <button id="exportAllVcfBtnMobile" class="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100">
-                            <i data-lucide="smartphone-nfc" class="w-3.5 h-3.5 text-emerald-600"></i>
-                            <span>Tout exporter vers Téléphone (.vcf)</span>
-                        </button>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button id="exportZipBtnMobile" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
-                                <i data-lucide="folder-archive" class="w-3.5 h-3.5 text-indigo-600"></i>
-                                <span>Export ZIP</span>
-                            </button>
-                            <button id="exportCsvBtnMobile" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
-                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
-                                <span>Export CSV</span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
-                        <span class="flex items-center gap-1.5">
-                            <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-indigo-500"></i>
-                            IndexedDB Local
-                        </span>
-                        <button id="addSampleBtnSidebar" class="text-indigo-600 hover:text-indigo-800 font-semibold hover:underline">
-                            + Carte d'exemple
-                        </button>
-                    </div>
-                </div>
-            </aside>
-
-            <!-- Zone principale -->
-            <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex flex-col gap-5">
-
-                <!-- Zone de glisser-déposer -->
-                <div id="dropZone" class="border-2 border-dashed border-slate-300 bg-white rounded-2xl p-4 sm:p-5 transition-all cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div class="flex items-center gap-3.5 text-center sm:text-left">
-                        <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                            <i data-lucide="image-plus" class="w-6 h-6"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm font-semibold text-slate-800">Glissez-déposez vos cartes de visite ici ou cliquez pour importer</p>
-                            <p class="text-xs text-slate-500 mt-0.5">Extraction IA automatique, renommage <span class="font-mono text-slate-600">Entreprise_Nom_Prenom.jpg</span>, classement par dossier et sync téléphone.</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" id="addSampleBtnTop" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                            <span>Carte d'exemple</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Barre d'outils : Dossier actif, Recherche, Tri, Vue -->
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                            <i data-lucide="folder-open" class="w-4 h-4"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <h2 id="activeFolderTitle" class="text-lg font-bold text-slate-900 truncate">Tous les contacts</h2>
-                            <p id="activeFolderSubtitle" class="text-xs text-slate-500">0 carte enregistrée</p>
-                        </div>
-                    </div>
-
-                    <!-- Contrôles : Recherche + Tri + Bascule Grille/Liste -->
-                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
-                        <div class="relative flex-1 sm:w-64">
-                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                            <input type="text" id="searchInput" placeholder="Rechercher entreprise, nom, email..." class="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
-                            <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                            </button>
-                        </div>
-
-                        <div class="relative">
-                            <select id="sortSelect" class="appearance-none bg-white border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer">
-                                <option value="entreprise">Tri : Entreprise (A-Z)</option>
-                                <option value="nom">Tri : Nom (A-Z)</option>
-                                <option value="prenom">Tri : Prénom (A-Z)</option>
-                                <option value="date">Tri : Date d'ajout</option>
-                            </select>
-                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        </div>
-
-                        <div class="inline-flex bg-slate-200/70 p-1 rounded-xl shrink-0">
-                            <button id="viewGridBtn" class="p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all" title="Vue Grille">
-                                <i data-lucide="layout-grid" class="w-4 h-4"></i>
-                            </button>
-                            <button id="viewListBtn" class="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all" title="Vue Liste">
-                                <i data-lucide="list" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Conteneur des cartes -->
-                <div id="cardsContainer" class="flex-1">
-                    <!-- Rempli dynamiquement -->
-                </div>
-
-            </main>
-        </div>
-
-    </div><!-- Fin #appShell -->
-
-    <!-- ===================================================================== -->
-    <!-- MODALE 1 : SCAN / EXTRACTION IA / ÉDITION DE CARTE                    -->
-    <!-- ===================================================================== -->
-    <div id="cardModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
-            <!-- En-tête modale -->
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
-                        <i data-lucide="contact" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h3 id="cardModalTitle" class="text-base font-bold text-slate-900">Nouvelle carte de visite</h3>
-                        <p id="cardModalFileNamePreview" class="text-[11px] font-mono text-slate-500">Entreprise_Nom_Prenom.jpg</p>
-                    </div>
-                </div>
-                <button type="button" id="closeCardModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <!-- Corps modale -->
-            <div class="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-5">
-                <!-- Colonne gauche : Aperçu image + État IA -->
-                <div class="md:col-span-5 flex flex-col gap-3">
-                    <div class="relative aspect-[1.6/1] bg-slate-100 rounded-xl border border-slate-200 overflow-hidden flex items-center justify-center">
-                        <img id="modalImagePreview" src="" alt="Aperçu carte de visite" class="w-full h-full object-contain">
-                        <!-- Overlay chargement IA -->
-                        <div id="aiLoadingOverlay" class="hidden absolute inset-0 bg-slate-900/65 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-4 text-center">
-                            <div class="w-8 h-8 border-3 border-white/30 border-t-white rounded-full animate-spin mb-2.5"></div>
-                            <p class="text-xs font-semibold">Analyse IA de la carte en cours...</p>
-                            <p class="text-[11px] text-slate-200 mt-0.5">Extraction entreprise, nom, email, téléphone</p>
-                        </div>
-                    </div>
-
-                    <div id="aiStatusBanner" class="hidden rounded-xl px-3 py-2 text-xs font-medium flex items-center gap-2">
-                        <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
-                        <span id="aiStatusText"></span>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="reanalyzeAiBtn" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
-                            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
-                            <span>Relancer l'IA</span>
-                        </button>
-                        <button type="button" id="replaceImageBtn" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
-                            <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                            <span>Changer photo</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Colonne droite : Formulaire structuré -->
-                <form id="cardForm" class="md:col-span-7 space-y-3.5">
-                    <input type="hidden" id="fieldCardId">
-
-                    <div>
-                        <label for="fieldEntreprise" class="block text-xs font-semibold text-slate-700 mb-1">Entreprise (Dossier de classement) *</label>
-                        <input type="text" id="fieldEntreprise" required placeholder="Ex: Atelier Nova" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label for="fieldNom" class="block text-xs font-semibold text-slate-700 mb-1">Nom *</label>
-                            <input type="text" id="fieldNom" required placeholder="Ex: Dupont" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                        </div>
-                        <div>
-                            <label for="fieldPrenom" class="block text-xs font-semibold text-slate-700 mb-1">Prénom</label>
-                            <input type="text" id="fieldPrenom" placeholder="Ex: Claire" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="fieldPoste" class="block text-xs font-semibold text-slate-700 mb-1">Poste / Fonction</label>
-                        <input type="text" id="fieldPoste" placeholder="Ex: Directrice Commerciale" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label for="fieldEmail" class="block text-xs font-semibold text-slate-700 mb-1">E-mail</label>
-                            <input type="email" id="fieldEmail" placeholder="claire@atelier-nova.fr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                        </div>
-                        <div>
-                            <label for="fieldTelephone" class="block text-xs font-semibold text-slate-700 mb-1">Téléphone</label>
-                            <input type="tel" id="fieldTelephone" placeholder="+33 6 12 34 56 78" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label for="fieldSiteWeb" class="block text-xs font-semibold text-slate-700 mb-1">Site Web</label>
-                            <input type="text" id="fieldSiteWeb" placeholder="www.atelier-nova.fr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                        </div>
-                        <div>
-                            <label for="fieldAdresse" class="block text-xs font-semibold text-slate-700 mb-1">Adresse</label>
-                            <input type="text" id="fieldAdresse" placeholder="14 Rue de la Paix, Paris" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="fieldNotes" class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-                        <textarea id="fieldNotes" rows="2" placeholder="Salon professionnel, contexte de rencontre..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none"></textarea>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Pied de modale -->
-            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5">
-                <button type="button" id="cancelCardModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
-                    Annuler
-                </button>
-                <button type="submit" form="cardForm" id="saveCardBtn" class="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-all">
-                    <i data-lucide="check" class="w-4 h-4"></i>
-                    <span>Enregistrer & Classer</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- MODALE 2 : CONFIGURATION SYNCHRONISATION TÉLÉPHONE                    -->
-    <!-- ===================================================================== -->
-    <div id="syncModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                        <i data-lucide="smartphone" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-base font-bold text-slate-900">Synchronisation Automatique Téléphone</h3>
-                        <p class="text-xs text-slate-500">Mettez à jour vos contacts iPhone / Android automatiquement</p>
-                    </div>
-                </div>
-                <button type="button" id="closeSyncModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <div class="p-5 overflow-y-auto space-y-5">
-                <!-- Mode 1 : Webhook Cloud -->
-                <div class="rounded-2xl border border-slate-200 p-4 space-y-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">1</span>
-                                Sync Cloud Automatique (Google Contacts / iCloud)
-                            </h4>
-                            <p class="text-xs text-slate-500 mt-0.5">Envoie chaque ajout, modification ou suppression vers votre Webhook Make, Zapier ou n8n.</p>
-                        </div>
-                        <label class="inline-flex items-center cursor-pointer shrink-0">
-                            <input type="checkbox" id="syncWebhookEnabled" class="sr-only peer">
-                            <div class="w-10 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-emerald-500"></div>
-                        </label>
-                    </div>
-
-                    <div class="space-y-2">
-                        <label for="syncWebhookUrl" class="block text-xs font-semibold text-slate-700">URL du Webhook (Make / Zapier / n8n)</label>
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="url" id="syncWebhookUrl" placeholder="https://hook.eu2.make.com/votre-webhook" class="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
-                            <button type="button" id="testWebhookBtn" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors shrink-0">
-                                <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                                <span>Tester</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Mini-guide en 3 étapes -->
-                    <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3 text-xs text-slate-600 space-y-1">
-                        <p class="font-semibold text-slate-700">Comment connecter votre téléphone en 2 minutes :</p>
-                        <p>1. Créez un scénario sur <strong>Make.com</strong> avec le déclencheur <em>Webhooks &gt; Custom Webhook</em>.</p>
-                        <p>2. Collez l'URL ci-dessus et cliquez sur <strong>Tester</strong> pour détecter les champs.</p>
-                        <p>3. Ajoutez le module <strong>Google Contacts &gt; Create/Update a Contact</strong> (synchronisé automatiquement sur Android & iPhone).</p>
-                    </div>
-                </div>
-
-                <!-- Mode 2 : Auto-vCard -->
-                <div class="rounded-2xl border border-slate-200 p-4 flex items-start justify-between gap-3">
-                    <div>
-                        <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                            <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] flex items-center justify-center">2</span>
-                            Sync Directe vCard (.vcf) automatique
-                        </h4>
-                        <p class="text-xs text-slate-500 mt-0.5">Télécharge automatiquement la fiche contact <span class="font-mono">.vcf</span> après chaque enregistrement pour l'ouvrir dans l'app Contacts du téléphone (sans aucun compte externe).</p>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer shrink-0">
-                        <input type="checkbox" id="syncAutoVcfEnabled" class="sr-only peer">
-                        <div class="w-10 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-indigo-600"></div>
-                    </label>
-                </div>
-            </div>
-
-            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5">
-                <button type="button" id="cancelSyncModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50">
-                    Fermer
-                </button>
-                <button type="button" id="saveSyncSettingsBtn" class="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm">
-                    <i data-lucide="save" class="w-4 h-4"></i>
-                    <span>Enregistrer les réglages</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- MODALE 3 : QR CODE CONTACT (TRANSFERT PC -> TÉLÉPHONE)                -->
-    <!-- ===================================================================== -->
-    <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-fade-in">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 class="text-sm font-bold text-slate-900">Scanner avec votre téléphone</h3>
-                <button type="button" id="closeQrModalBtn" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <div class="p-6 text-center space-y-4">
-                <div id="qrCodeContainer" class="p-3 bg-white border border-slate-200 rounded-2xl inline-block shadow-xs"></div>
-                <div>
-                    <p id="qrContactName" class="text-sm font-bold text-slate-900"></p>
-                    <p id="qrContactCompany" class="text-xs text-slate-500"></p>
-                </div>
-                <p class="text-xs text-slate-500">Ouvrez l'appareil photo de votre iPhone ou Android pour ajouter instantanément ce contact.</p>
-                <button type="button" id="qrDownloadVcfBtn" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-colors">
-                    <i data-lucide="download" class="w-4 h-4"></i>
-                    <span>Télécharger le fichier .vcf</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- MODALE 4 : LIGHTBOX AGRANDISSEMENT PHOTO                              -->
-    <!-- ===================================================================== -->
-    <div id="lightboxModal" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
-        <button type="button" id="closeLightboxBtn" class="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">
-            <i data-lucide="x" class="w-6 h-6"></i>
+      <!-- Onglets -->
+      <div class="flex border-b border-slate-200">
+        <button id="tabLogin" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600">
+          Connexion
         </button>
-        <div class="max-w-4xl w-full flex flex-col items-center gap-3">
-            <img id="lightboxImage" src="" alt="Carte de visite agrandie" class="max-h-[80vh] max-w-full rounded-2xl shadow-2xl object-contain">
-            <p id="lightboxCaption" class="text-sm font-medium text-white/90"></p>
-        </div>
+        <button id="tabRegister" class="flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-700">
+          Créer un compte
+        </button>
+      </div>
+
+      <div class="p-6">
+        <div id="authAlert" class="hidden mb-4 p-3 rounded-lg text-sm"></div>
+
+        <!-- Formulaire Connexion / Inscription -->
+        <form id="authForm" class="space-y-4">
+          <div id="nameField" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nom complet</label>
+            <input type="text" id="authName" placeholder="Jean Dupont"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Adresse E-mail</label>
+            <input type="email" id="authEmail" required placeholder="vous@entreprise.fr"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Mot de passe</label>
+            <div class="relative">
+              <input type="password" id="authPassword" required placeholder="••••••••"
+                class="w-full px-3.5 py-2.5 pr-10 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+              <button type="button" id="togglePwdBtn" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <!-- Jauge robustesse (mode inscription) -->
+            <div id="pwdStrengthBox" class="hidden mt-2">
+              <div class="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
+                <div id="pwdStrengthBar" class="h-full w-0 bg-red-500 transition-all"></div>
+              </div>
+              <p id="pwdStrengthText" class="text-[11px] text-slate-500 mt-1">Force : Faible</p>
+            </div>
+          </div>
+
+          <div id="loginOptions" class="flex items-center justify-between text-xs">
+            <label class="flex items-center gap-2 text-slate-600 cursor-pointer">
+              <input type="checkbox" id="rememberMe" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+              Rester connecté
+            </label>
+            <button type="button" id="forgotPwdBtn" class="text-indigo-600 font-medium hover:underline">
+              Mot de passe oublié ?
+            </button>
+          </div>
+
+          <button type="submit" id="authSubmitBtn"
+            class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition shadow-sm">
+            Se connecter
+          </button>
+        </form>
+
+        <p class="text-[11px] text-slate-400 text-center mt-5">
+          Vos identifiants sont chiffrés localement (SHA-256) et vos cartes sont cloisonnées par compte.
+        </p>
+      </div>
     </div>
+  </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODALE 5 : CONFIRMATION DE SUPPRESSION                                -->
-    <!-- ===================================================================== -->
-    <div id="deleteModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4 animate-fade-in">
-            <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                <i data-lucide="trash-2" class="w-5 h-5"></i>
-            </div>
-            <div>
-                <h3 class="text-base font-bold text-slate-900">Supprimer cette carte ?</h3>
-                <p id="deleteModalDesc" class="text-xs text-slate-500 mt-1">Cette action retirera définitivement la carte de visite et sa photo de votre dossier.</p>
-            </div>
-            <div class="flex items-center justify-end gap-2 pt-2">
-                <button type="button" id="cancelDeleteBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
-                    Annuler
-                </button>
-                <button type="button" id="confirmDeleteBtn" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">
-                    Supprimer
-                </button>
-            </div>
+  <!-- ===================== APPLICATION PRINCIPALE ===================== -->
+  <div id="appScreen" class="hidden min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="scan-line" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold text-slate-900 leading-tight">ScanCard Pro</h1>
+            <p class="text-xs text-slate-500"><span id="statsCount">0</span> cartes • <span id="statsFolders">0</span> entreprises</p>
+          </div>
         </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Bouton Sync Téléphone -->
+          <button id="openSyncBtn"
+            class="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 transition">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            <span id="syncBtnLabel">Sync Téléphone</span>
+          </button>
+
+          <!-- Export global vCard -->
+          <button id="exportAllVcfBtn"
+            class="px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center gap-1.5 transition">
+            <i data-lucide="contact" class="w-3.5 h-3.5"></i>
+            Tout vers Tél (.vcf)
+          </button>
+
+          <!-- Export ZIP -->
+          <button id="exportZipBtn"
+            class="px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 flex items-center gap-1.5 transition">
+            <i data-lucide="folder-archive" class="w-3.5 h-3.5"></i>
+            Export ZIP
+          </button>
+
+          <!-- Ajouter une carte -->
+          <button id="addCardBtn"
+            class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Scanner / Ajouter
+          </button>
+
+          <!-- Utilisateur & Déconnexion -->
+          <div class="flex items-center gap-2 pl-2 ml-1 border-l border-slate-200">
+            <div id="userAvatar" class="w-8 h-8 rounded-full bg-slate-800 text-white text-xs font-bold flex items-center justify-center">U</div>
+            <button id="logoutBtn" title="Se déconnecter" class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Contenu -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 flex flex-col md:flex-row gap-6">
+      <!-- Barre latérale : Dossiers par entreprise -->
+      <aside class="w-full md:w-64 shrink-0">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sticky top-20">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Dossiers Entreprises</h2>
+            <button id="addSampleBtn" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Exemple</button>
+          </div>
+          <div id="foldersList" class="space-y-1 max-h-[60vh] overflow-y-auto">
+            <!-- Généré dynamiquement -->
+          </div>
+        </div>
+      </aside>
+
+      <!-- Zone principale -->
+      <section class="flex-1 min-w-0">
+        <!-- Recherche -->
+        <div class="mb-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+            <input type="text" id="searchInput" placeholder="Rechercher une entreprise, un nom, un e-mail, un téléphone..."
+              class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div id="currentFolderBadge" class="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 whitespace-nowrap">
+            Toutes les cartes
+          </div>
+        </div>
+
+        <!-- Grille des cartes -->
+        <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Généré dynamiquement -->
+        </div>
+
+        <!-- État vide -->
+        <div id="emptyState" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 mx-auto flex items-center justify-center mb-3">
+            <i data-lucide="credit-card" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Aucune carte dans ce dossier</h3>
+          <p class="text-sm text-slate-500 mt-1 mb-4">Scannez une carte de visite ou ajoutez un exemple pour tester le classement automatique.</p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button id="emptyAddBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg">
+              Scanner / Ajouter une carte
+            </button>
+            <button id="emptySampleBtn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">
+              Charger une carte d'exemple
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== MODALE AJOUT / ÉDITION ===================== -->
+  <div id="cardModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl fade-in">
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Nouvelle carte de visite</h3>
+        <button id="closeCardModal" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="cardForm" class="p-5 space-y-4">
+        <input type="hidden" id="editCardId" />
+
+        <!-- Zone photo -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Photo de la carte</label>
+          <label for="cardImageInput"
+            class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-4 cursor-pointer bg-slate-50 transition">
+            <img id="imagePreview" class="hidden max-h-40 rounded-lg mb-2 object-contain" alt="Aperçu" />
+            <div id="uploadPlaceholder" class="text-center">
+              <i data-lucide="camera" class="w-6 h-6 text-indigo-500 mx-auto mb-1"></i>
+              <p class="text-xs font-semibold text-slate-700">Prendre une photo ou importer une image</p>
+              <p class="text-[11px] text-slate-400">JPG, PNG, WEBP</p>
+            </div>
+            <input type="file" id="cardImageInput" accept="image/*" capture="environment" class="hidden" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Entreprise *</label>
+            <input type="text" id="fieldCompany" required placeholder="Ex: Acme Corp"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Prénom *</label>
+            <input type="text" id="fieldFirstName" required placeholder="Ex: Marie"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nom *</label>
+            <input type="text" id="fieldLastName" required placeholder="Ex: Martin"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Poste / Fonction</label>
+            <input type="text" id="fieldTitle" placeholder="Ex: Directrice Commerciale"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Téléphone</label>
+            <input type="tel" id="fieldPhone" placeholder="+33 6 12 34 56 78"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">E-mail</label>
+            <input type="email" id="fieldEmail" placeholder="marie@acme.fr"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Notes</label>
+            <textarea id="fieldNotes" rows="2" placeholder="Salon, rencontre, projet..."
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="cancelCardBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">
+            Annuler
+          </button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm">
+            Enregistrer & Ranger
+          </button>
+        </div>
+      </form>
     </div>
+  </div>
 
-    <!-- Conteneur de notifications Toast -->
-    <div id="toastContainer" class="fixed bottom-4 right-4 z-[80] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+  <!-- ===================== MODALE QR CODE ===================== -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900">Scanner avec le téléphone</h3>
+        <button id="closeQrModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="qrContactName" class="text-sm font-semibold text-indigo-600 mb-1"></p>
+      <p id="qrContactCompany" class="text-xs text-slate-500 mb-4"></p>
 
-    <!-- ===================================================================== -->
-    <!-- LOGIQUE JAVASCRIPT : FIREBASE AUTH + INDEXEDDB + GEMINI + SYNC        -->
-    <!-- ===================================================================== -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import {
-            getAuth,
-            onAuthStateChanged,
-            signInWithEmailAndPassword,
-            createUserWithEmailAndPassword,
-            updateProfile,
-            sendPasswordResetEmail,
-            setPersistence,
-            browserLocalPersistence,
-            browserSessionPersistence,
-            signOut
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+      <div id="qrcode" class="flex items-center justify-center p-4 bg-white border border-slate-200 rounded-xl min-h-[210px]"></div>
 
-        // =====================================================================
-        // 1. INITIALISATION FIREBASE AUTHENTICATION & ÉTAT GLOBAL
-        // =====================================================================
-        let auth = null;
-        try {
-            if (typeof __firebase_config !== "undefined" && __firebase_config) {
-                const firebaseConfig = typeof __firebase_config === "string"
-                    ? JSON.parse(__firebase_config)
-                    : __firebase_config;
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
+      <p class="text-[11px] text-slate-500 mt-3 mb-4">
+        Ouvrez l'appareil photo de votre iPhone ou Android et visez ce QR Code pour enregistrer le contact directement.
+      </p>
+      <button id="qrDownloadVcfBtn" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        Télécharger la fiche (.vcf)
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== MODALE SYNC TÉLÉPHONE ===================== -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-5 h-5 text-indigo-600"></i>
+          Synchronisation Téléphone
+        </h3>
+        <button id="closeSyncModal" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+          <input type="checkbox" id="syncAutoVcf" class="mt-0.5 rounded text-indigo-600" />
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Mode vCard automatique (.vcf)</p>
+            <p class="text-xs text-slate-500">Télécharge automatiquement la fiche contact après chaque ajout ou modification pour l'ouvrir dans vos Contacts.</p>
+          </div>
+        </label>
+
+        <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+          <label class="block text-xs font-bold uppercase text-slate-600">Mode Cloud Automatique (Webhook Make / Zapier / n8n)</label>
+          <p class="text-xs text-slate-500">Collez l'URL de votre webhook pour envoyer chaque contact automatiquement vers Google Contacts ou iCloud.</p>
+          <input type="url" id="syncWebhookUrl" placeholder="https://hook.eu1.make.com/..."
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          <div class="flex justify-end">
+            <button type="button" id="testWebhookBtn" class="text-xs font-semibold text-indigo-600 hover:underline">
+              Tester le Webhook
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button id="saveSyncBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg">
+            Enregistrer les réglages
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl"></div>
+
+  <script>
+    // ===================== ÉTAT GLOBAL =====================
+    let currentUser = null;
+    let db = null;
+    let cards = [];
+    let selectedFolder = "ALL";
+    let authMode = "login"; // 'login' | 'register'
+    let currentQrCard = null;
+    let pendingImageDataUrl = "";
+
+    const USERS_KEY = "scancard_users_v1";
+    const SESSION_KEY = "scancard_session_v1";
+
+    // ===================== UTILITAIRES =====================
+    function showToast(msg, isError = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl fade-in ${isError ? "bg-red-600" : "bg-slate-900"}`;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 3000);
+    }
+
+    function sanitizeFileName(str) {
+      return (str || "Inconnu")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9_-]/g, "_")
+        .replace(/_+/g, "_")
+        .replace(/^_|_$/g, "") || "Inconnu";
+    }
+
+    async function sha256(text) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(text);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    // ===================== AUTHENTIFICATION (E-mail / Mot de passe) =====================
+    function getUsers() {
+      try { return JSON.parse(localStorage.getItem(USERS_KEY) || "{}"); } catch { return {}; }
+    }
+    function saveUsers(users) {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    }
+    function getSyncKey() {
+      return `scancard_sync_${currentUser.uid}`;
+    }
+    function getSyncSettings() {
+      try { return JSON.parse(localStorage.getItem(getSyncKey()) || "{}"); } catch { return {}; }
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isReg = mode === "register";
+      document.getElementById("tabLogin").className = `flex-1 py-3 text-sm font-semibold border-b-2 ${!isReg ? "text-indigo-600 border-indigo-600" : "text-slate-500 border-transparent"}`;
+      document.getElementById("tabRegister").className = `flex-1 py-3 text-sm font-semibold border-b-2 ${isReg ? "text-indigo-600 border-indigo-600" : "text-slate-500 border-transparent"}`;
+      document.getElementById("nameField").classList.toggle("hidden", !isReg);
+      document.getElementById("pwdStrengthBox").classList.toggle("hidden", !isReg);
+      document.getElementById("loginOptions").classList.toggle("hidden", isReg);
+      document.getElementById("authSubmitBtn").textContent = isReg ? "Créer mon compte" : "Se connecter";
+      document.getElementById("authAlert").classList.add("hidden");
+    }
+
+    function showAuthAlert(msg, isError = true) {
+      const el = document.getElementById("authAlert");
+      el.textContent = msg;
+      el.className = `mb-4 p-3 rounded-lg text-sm ${isError ? "bg-red-50 text-red-700 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`;
+      el.classList.remove("hidden");
+    }
+
+    function updatePwdStrength(pwd) {
+      let score = 0;
+      if (pwd.length >= 6) score++;
+      if (pwd.length >= 10) score++;
+      if (/[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) score++;
+      if (/[^A-Za-z0-9]/.test(pwd)) score++;
+
+      const bar = document.getElementById("pwdStrengthBar");
+      const txt = document.getElementById("pwdStrengthText");
+      if (score <= 1) { bar.style.width = "30%"; bar.className = "h-full bg-red-500 transition-all"; txt.textContent = "Force : Faible"; }
+      else if (score === 2) { bar.style.width = "65%"; bar.className = "h-full bg-amber-500 transition-all"; txt.textContent = "Force : Moyenne"; }
+      else { bar.style.width = "100%"; bar.className = "h-full bg-emerald-500 transition-all"; txt.textContent = "Force : Forte"; }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById("authEmail").value.trim().toLowerCase();
+      const password = document.getElementById("authPassword").value;
+      const name = document.getElementById("authName").value.trim();
+      const remember = document.getElementById("rememberMe").checked;
+
+      const users = getUsers();
+      const hash = await sha256(password);
+
+      if (authMode === "register") {
+        if (password.length < 6) return showAuthAlert("Le mot de passe doit contenir au moins 6 caractères.");
+        if (users[email]) return showAuthAlert("Un compte existe déjà avec cet e-mail.");
+        const uid = "u_" + Date.now();
+        users[email] = { uid, email, name: name || email.split("@")[0], hash };
+        saveUsers(users);
+        startSession(users[email], true);
+      } else {
+        const user = users[email];
+        if (!user || user.hash !== hash) return showAuthAlert("E-mail ou mot de passe incorrect.");
+        startSession(user, remember);
+      }
+    }
+
+    function startSession(user, remember) {
+      currentUser = user;
+      const sessionData = JSON.stringify({ uid: user.uid, email: user.email, name: user.name });
+      if (remember) localStorage.setItem(SESSION_KEY, sessionData);
+      else sessionStorage.setItem(SESSION_KEY, sessionData);
+
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      document.getElementById("userAvatar").textContent = (user.name || user.email).slice(0, 2).toUpperCase();
+      updateHeaderSyncBadge();
+      openUserDB(user.uid);
+    }
+
+    function logout() {
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      currentUser = null;
+      cards = [];
+      document.getElementById("appScreen").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      document.getElementById("authForm").reset();
+    }
+
+    // ===================== BASE DE DONNÉES INDEXEDDB =====================
+    function openUserDB(uid) {
+      const req = indexedDB.open(`ScanCardProDB_${uid}`, 1);
+      req.onupgradeneeded = (e) => {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains("cards")) {
+          database.createObjectStore("cards", { keyPath: "id" });
+        }
+      };
+      req.onsuccess = (e) => {
+        db = e.target.result;
+        loadCards();
+      };
+    }
+
+    function loadCards() {
+      if (!db) return;
+      const tx = db.transaction("cards", "readonly");
+      const req = tx.objectStore("cards").getAll();
+      req.onsuccess = () => {
+        cards = (req.result || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderApp();
+      };
+    }
+
+    function saveCardToDB(card) {
+      return new Promise((resolve) => {
+        const tx = db.transaction("cards", "readwrite");
+        tx.objectStore("cards").put(card);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    function deleteCardFromDB(id) {
+      return new Promise((resolve) => {
+        const tx = db.transaction("cards", "readwrite");
+        tx.objectStore("cards").delete(id);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    // ===================== VCARD & QR CODE (CORRIGÉ) =====================
+    function generateFullVCard(card) {
+      const lines = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `N:${card.lastName || ""};${card.firstName || ""};;;`,
+        `FN:${[card.firstName, card.lastName].filter(Boolean).join(" ") || card.company}`,
+        card.company ? `ORG:${card.company}` : "",
+        card.title ? `TITLE:${card.title}` : "",
+        card.phone ? `TEL;TYPE=CELL:${card.phone}` : "",
+        card.email ? `EMAIL:${card.email}` : "",
+        card.notes ? `NOTE:${card.notes.replace(/\n/g, " ")}` : "",
+        "END:VCARD"
+      ].filter(Boolean);
+      return lines.join("\r\n");
+    }
+
+    function generateCompactQrVCard(card) {
+      // Version compacte sans image base64 pour garantir la lecture du QR Code
+      const lines = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `N:${card.lastName || ""};${card.firstName || ""};;;`,
+        `FN:${[card.firstName, card.lastName].filter(Boolean).join(" ") || card.company}`,
+        card.company ? `ORG:${card.company}` : "",
+        card.title ? `TITLE:${card.title}` : "",
+        card.phone ? `TEL:${card.phone}` : "",
+        card.email ? `EMAIL:${card.email}` : "",
+        "END:VCARD"
+      ].filter(Boolean);
+      return lines.join("\n");
+    }
+
+    function downloadVCard(card) {
+      const vcf = generateFullVCard(card);
+      const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
+      const fileName = `${sanitizeFileName(card.company)}_${sanitizeFileName(card.lastName)}_${sanitizeFileName(card.firstName)}.vcf`;
+      saveAs(blob, fileName);
+      showToast(`Fiche vCard téléchargée : ${fileName}`);
+    }
+
+    function openQrModal(card) {
+      currentQrCard = card;
+      document.getElementById("qrContactName").textContent = `${card.firstName} ${card.lastName}`.trim();
+      document.getElementById("qrContactCompany").textContent = card.company + (card.title ? ` • ${card.title}` : "");
+      const container = document.getElementById("qrcode");
+      container.innerHTML = "";
+
+      const payload = generateCompactQrVCard(card);
+
+      try {
+        if (typeof QRCode !== "undefined") {
+          new QRCode(container, {
+            text: payload,
+            width: 190,
+            height: 190,
+            colorDark: "#0f172a",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          throw new Error("QRCode lib non chargée");
+        }
+      } catch (err) {
+        // Fallback image fiable si le canvas/CDN échoue
+        const img = document.createElement("img");
+        img.alt = "QR Code Contact";
+        img.className = "w-[190px] h-[190px] mx-auto rounded-lg";
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(payload)}`;
+        container.appendChild(img);
+      }
+
+      document.getElementById("qrModal").classList.remove("hidden");
+    }
+
+    // ===================== SYNCHRONISATION TÉLÉPHONE =====================
+    function updateHeaderSyncBadge() {
+      const s = getSyncSettings();
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncBtnLabel");
+      if (s.webhookUrl) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+        label.textContent = "Sync Auto Active";
+      } else if (s.autoVcf) {
+        dot.className = "w-2 h-2 rounded-full bg-indigo-500";
+        label.textContent = "Mode vCard";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-slate-400";
+        label.textContent = "Sync Téléphone";
+      }
+    }
+
+    async function syncCardToWebhook(action, card) {
+      const s = getSyncSettings();
+      if (!s.webhookUrl) return;
+      try {
+        await fetch(s.webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            timestamp: new Date().toISOString(),
+            contact: {
+              id: card.id,
+              company: card.company,
+              firstName: card.firstName,
+              lastName: card.lastName,
+              title: card.title,
+              phone: card.phone,
+              email: card.email,
+              notes: card.notes
             }
-        } catch (err) {
-            console.warn("Firebase non initialisé, basculement sur l'authentification locale SHA-256.", err);
-        }
-
-        const apiKey = ""; // Clé API Gemini injectée automatiquement par l'environnement si disponible
-
-        let currentUser = null;
-        let db = null;
-        let authMode = "login";
-        let pendingDeleteId = null;
-        let currentModalImageDataUrl = "";
-        let currentQrCard = null;
-
-        const state = {
-            cards: [],
-            activeFolder: "__ALL__",
-            searchQuery: "",
-            sortBy: "entreprise",
-            viewMode: "grid"
-        };
-
-        let syncSettings = {
-            webhookEnabled: false,
-            webhookUrl: "",
-            autoVcfEnabled: false
-        };
-
-        // =====================================================================
-        // 2. UTILITAIRES GÉNÉRAUX (TOAST, SANITIZE, NOMMAGE FICHIER)
-        // =====================================================================
-        function escapeHtml(str) {
-            return String(str || "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
-        }
-
-        function sanitizeFilePart(str, fallback = "Inconnu") {
-            const cleaned = String(str || "")
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "")
-                .replace(/[^a-zA-Z0-9]+/g, "_")
-                .replace(/^_+|_+$/g, "");
-            return cleaned || fallback;
-        }
-
-        function buildCardFileName(card) {
-            const ent = sanitizeFilePart(card.entreprise, "SansEntreprise");
-            const nom = sanitizeFilePart(card.nom, "Contact");
-            const prenom = sanitizeFilePart(card.prenom, "");
-            return prenom ? `${ent}_${nom}_${prenom}.jpg` : `${ent}_${nom}.jpg`;
-        }
-
-        function showToast(message, type = "info") {
-            const container = document.getElementById("toastContainer");
-            const toast = document.createElement("div");
-            const styles = {
-                success: "bg-emerald-600 text-white",
-                error: "bg-rose-600 text-white",
-                warning: "bg-amber-500 text-white",
-                info: "bg-slate-800 text-white"
-            };
-            const icons = {
-                success: "check-circle-2",
-                error: "alert-circle",
-                warning: "alert-triangle",
-                info: "info"
-            };
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-medium animate-fade-in ${styles[type] || styles.info}`;
-            toast.innerHTML = `
-                <i data-lucide="${icons[type] || "info"}" class="w-4 h-4 shrink-0"></i>
-                <span class="flex-1">${escapeHtml(message)}</span>
-            `;
-            container.appendChild(toast);
-            lucide.createIcons({ root: toast });
-            setTimeout(() => {
-                toast.style.opacity = "0";
-                toast.style.transition = "opacity 0.25s ease";
-                setTimeout(() => toast.remove(), 260);
-            }, 3400);
-        }
-
-        // =====================================================================
-        // 3. STOCKAGE INDEXEDDB (CLOISONNÉ PAR UTILISATEUR)
-        // =====================================================================
-        function openDatabase(uid) {
-            return new Promise((resolve, reject) => {
-                closeDatabase();
-                const dbName = `ScanCardProDB_${uid}`;
-                const request = indexedDB.open(dbName, 1);
-                request.onupgradeneeded = (event) => {
-                    const database = event.target.result;
-                    if (!database.objectStoreNames.contains("cards")) {
-                        database.createObjectStore("cards", { keyPath: "id" });
-                    }
-                };
-                request.onsuccess = (event) => {
-                    db = event.target.result;
-                    resolve(db);
-                };
-                request.onerror = (event) => reject(event.target.error);
-            });
-        }
-
-        function closeDatabase() {
-            if (db) {
-                db.close();
-                db = null;
-            }
-        }
-
-        function loadAllCards() {
-            return new Promise((resolve, reject) => {
-                if (!db) {
-                    state.cards = [];
-                    renderAll();
-                    resolve([]);
-                    return;
-                }
-                const tx = db.transaction("cards", "readonly");
-                const store = tx.objectStore("cards");
-                const req = store.getAll();
-                req.onsuccess = () => {
-                    state.cards = req.result || [];
-                    renderAll();
-                    resolve(state.cards);
-                };
-                req.onerror = () => reject(req.error);
-            });
-        }
-
-        function putCardInDb(card) {
-            return new Promise((resolve, reject) => {
-                if (!db) return reject(new Error("Base de données non ouverte"));
-                const tx = db.transaction("cards", "readwrite");
-                const store = tx.objectStore("cards");
-                const req = store.put(card);
-                req.onsuccess = () => resolve(card);
-                req.onerror = () => reject(req.error);
-            });
-        }
-
-        function deleteCardFromDb(id) {
-            return new Promise((resolve, reject) => {
-                if (!db) return reject(new Error("Base de données non ouverte"));
-                const tx = db.transaction("cards", "readwrite");
-                const store = tx.objectStore("cards");
-                const req = store.delete(id);
-                req.onsuccess = () => resolve();
-                req.onerror = () => reject(req.error);
-            });
-        }
-
-        // =====================================================================
-        // 4. SYNCHRONISATION TÉLÉPHONE (WEBHOOK + VCARD + QR CODE)
-        // =====================================================================
-        function getSyncStorageKey() {
-            const uid = currentUser ? currentUser.uid : "guest";
-            return `scancard_pro_sync_settings_${uid}`;
-        }
-
-        function loadSyncSettings() {
-            try {
-                const raw = localStorage.getItem(getSyncStorageKey());
-                if (raw) {
-                    syncSettings = { ...syncSettings, ...JSON.parse(raw) };
-                } else {
-                    syncSettings = { webhookEnabled: false, webhookUrl: "", autoVcfEnabled: false };
-                }
-            } catch {
-                syncSettings = { webhookEnabled: false, webhookUrl: "", autoVcfEnabled: false };
-            }
-            updateHeaderSyncBadge();
-        }
-
-        function saveSyncSettingsToStorage() {
-            localStorage.setItem(getSyncStorageKey(), JSON.stringify(syncSettings));
-            updateHeaderSyncBadge();
-        }
-
-        function updateHeaderSyncBadge() {
-            const badge = document.getElementById("headerSyncStatusBadge");
-            if (!badge) return;
-            if (syncSettings.webhookEnabled && syncSettings.webhookUrl.trim()) {
-                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700";
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span class="hidden sm:inline">Sync Auto Active</span>`;
-            } else if (syncSettings.autoVcfEnabled) {
-                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700";
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span><span class="hidden sm:inline">Mode vCard</span>`;
-            } else {
-                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-600";
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span class="hidden sm:inline">Non configuré</span>`;
-            }
-        }
-
-        function generateVCardString(card) {
-            const nom = (card.nom || "").replace(/[\r\n;]/g, " ");
-            const prenom = (card.prenom || "").replace(/[\r\n;]/g, " ");
-            const fullName = [prenom, nom].filter(Boolean).join(" ") || card.entreprise || "Contact";
-            const lines = [
-                "BEGIN:VCARD",
-                "VERSION:3.0",
-                `N:${nom};${prenom};;;`,
-                `FN:${fullName}`
-            ];
-            if (card.entreprise) lines.push(`ORG:${card.entreprise.replace(/[\r\n;]/g, " ")}`);
-            if (card.poste) lines.push(`TITLE:${card.poste.replace(/[\r\n;]/g, " ")}`);
-            if (card.telephone) lines.push(`TEL;TYPE=CELL,VOICE:${card.telephone.replace(/[\r\n]/g, "")}`);
-            if (card.email) lines.push(`EMAIL;TYPE=INTERNET,WORK:${card.email.replace(/[\r\n]/g, "")}`);
-            if (card.siteWeb) lines.push(`URL:${card.siteWeb.replace(/[\r\n]/g, "")}`);
-            if (card.adresse) lines.push(`ADR;TYPE=WORK:;;${card.adresse.replace(/[\r\n;]/g, " ")};;;;`);
-            if (card.notes) lines.push(`NOTE:${card.notes.replace(/[\r\n]/g, " ")}`);
-            lines.push("END:VCARD");
-            return lines.join("\r\n");
-        }
-
-        function downloadBlob(blob, filename) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-        }
-
-        function downloadSingleVcf(card) {
-            const vcf = generateVCardString(card);
-            const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
-            const name = buildCardFileName(card).replace(/\.jpg$/i, ".vcf");
-            downloadBlob(blob, name);
-        }
-
-        function downloadAllVcf() {
-            if (!state.cards.length) {
-                showToast("Aucune carte à exporter en vCard.", "warning");
-                return;
-            }
-            const combined = state.cards.map(generateVCardString).join("\r\n");
-            const blob = new Blob([combined], { type: "text/vcard;charset=utf-8" });
-            downloadBlob(blob, "ScanCardPro_Tous_Les_Contacts.vcf");
-            showToast(`${state.cards.length} contact(s) exporté(s) pour votre téléphone (.vcf).`, "success");
-        }
-
-        async function syncCardToWebhook(action, card) {
-            if (!syncSettings.webhookEnabled || !syncSettings.webhookUrl.trim()) {
-                return "none";
-            }
-            try {
-                const payload = {
-                    action, // "upsert" ou "delete"
-                    timestamp: new Date().toISOString(),
-                    contact: {
-                        id: card.id,
-                        entreprise: card.entreprise || "",
-                        nom: card.nom || "",
-                        prenom: card.prenom || "",
-                        poste: card.poste || "",
-                        email: card.email || "",
-                        telephone: card.telephone || "",
-                        siteWeb: card.siteWeb || "",
-                        adresse: card.adresse || "",
-                        notes: card.notes || "",
-                        fileName: card.fileName || buildCardFileName(card)
-                    }
-                };
-                const res = await fetch(syncSettings.webhookUrl.trim(), {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
-                return res.ok ? "synced" : "error";
-            } catch (err) {
-                console.warn("Erreur Webhook:", err);
-                return "error";
-            }
-        }
-
-        function openQrModal(card) {
-            currentQrCard = card;
-            const container = document.getElementById("qrCodeContainer");
-            container.innerHTML = "";
-            const vcf = generateVCardString(card);
-            try {
-                new QRCode(container, {
-                    text: vcf,
-                    width: 220,
-                    height: 220,
-                    colorDark: "#0f172a",
-                    colorLight: "#ffffff",
-                    correctLevel: QRCode.CorrectLevel.M
-                });
-            } catch (err) {
-                container.innerHTML = `<p class="text-xs text-rose-600 p-4">Impossible de générer le QR Code pour ce contact.</p>`;
-            }
-            document.getElementById("qrContactName").textContent = [card.prenom, card.nom].filter(Boolean).join(" ") || "Contact";
-            document.getElementById("qrContactCompany").textContent = card.entreprise || "Sans entreprise";
-            document.getElementById("qrModal").classList.remove("hidden");
-        }
-
-        // =====================================================================
-        // 5. TRAITEMENT D'IMAGE & EXTRACTION IA (GEMINI)
-        // =====================================================================
-        function compressImageFile(file, maxWidth = 1280) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-                        const canvas = document.createElement("canvas");
-                        canvas.width = Math.round(img.width * scale);
-                        canvas.height = Math.round(img.height * scale);
-                        const ctx = canvas.getContext("2d");
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        resolve(canvas.toDataURL("image/jpeg", 0.85));
-                    };
-                    img.onerror = () => reject(new Error("Impossible de lire l'image."));
-                    img.src = e.target.result;
-                };
-                reader.onerror = () => reject(new Error("Erreur de lecture du fichier."));
-                reader.readAsDataURL(file);
-            });
-        }
-
-        async function extractCardDataWithGemini(dataUrl) {
-            if (!apiKey) {
-                return null;
-            }
-            const base64Data = dataUrl.split(",")[1];
-            const prompt = `Analyse cette carte de visite et retourne UNIQUEMENT un objet JSON valide (sans markdown) avec les clés exactes :
-{
-  "entreprise": "",
-  "nom": "",
-  "prenom": "",
-  "poste": "",
-  "email": "",
-  "telephone": "",
-  "siteWeb": "",
-  "adresse": "",
-  "notes": ""
-}
-Laisse une chaîne vide si une information est absente.`;
-
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
-            const response = await fetch(endpoint, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    contents: [{
-                        parts: [
-                            { text: prompt },
-                            { inlineData: { mimeType: "image/jpeg", data: base64Data } }
-                        ]
-                    }],
-                    generationConfig: { responseMimeType: "application/json" }
-                })
-            });
-
-            if (!response.ok) {
-                throw new Error(`Erreur API Gemini (${response.status})`);
-            }
-            const json = await response.json();
-            const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-            return JSON.parse(text);
-        }
-
-        function setAiBanner(type, text) {
-            const banner = document.getElementById("aiStatusBanner");
-            const label = document.getElementById("aiStatusText");
-            if (!text) {
-                banner.classList.add("hidden");
-                return;
-            }
-            const classes = {
-                success: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-                info: "bg-indigo-50 text-indigo-700 border border-indigo-200",
-                warning: "bg-amber-50 text-amber-800 border border-amber-200"
-            };
-            banner.className = `rounded-xl px-3 py-2 text-xs font-medium flex items-center gap-2 ${classes[type] || classes.info}`;
-            label.textContent = text;
-            banner.classList.remove("hidden");
-        }
-
-        async function runAiExtractionInModal() {
-            if (!currentModalImageDataUrl) return;
-            const overlay = document.getElementById("aiLoadingOverlay");
-            overlay.classList.remove("hidden");
-            setAiBanner(null, "");
-            try {
-                const extracted = await extractCardDataWithGemini(currentModalImageDataUrl);
-                if (extracted) {
-                    if (extracted.entreprise) document.getElementById("fieldEntreprise").value = extracted.entreprise;
-                    if (extracted.nom) document.getElementById("fieldNom").value = extracted.nom;
-                    if (extracted.prenom) document.getElementById("fieldPrenom").value = extracted.prenom;
-                    if (extracted.poste) document.getElementById("fieldPoste").value = extracted.poste;
-                    if (extracted.email) document.getElementById("fieldEmail").value = extracted.email;
-                    if (extracted.telephone) document.getElementById("fieldTelephone").value = extracted.telephone;
-                    if (extracted.siteWeb) document.getElementById("fieldSiteWeb").value = extracted.siteWeb;
-                    if (extracted.adresse) document.getElementById("fieldAdresse").value = extracted.adresse;
-                    if (extracted.notes) document.getElementById("fieldNotes").value = extracted.notes;
-                    updateModalFileNamePreview();
-                    setAiBanner("success", "Coordonnées extraites automatiquement par l'IA.");
-                } else {
-                    setAiBanner("info", "Saisie manuelle prête : complétez les champs pour classer la carte.");
-                }
-            } catch (err) {
-                setAiBanner("warning", "Extraction IA indisponible. Vous pouvez compléter les champs manuellement.");
-            } finally {
-                overlay.classList.add("hidden");
-            }
-        }
-
-        // =====================================================================
-        // 6. EXPORTS ZIP & CSV
-        // =====================================================================
-        function buildCsvContent(cards) {
-            const headers = ["Entreprise", "Nom", "Prenom", "Poste", "Email", "Telephone", "SiteWeb", "Adresse", "Notes", "Fichier"];
-            const escapeCsv = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
-            const rows = cards.map(c => [
-                c.entreprise, c.nom, c.prenom, c.poste, c.email, c.telephone, c.siteWeb, c.adresse, c.notes, c.fileName || buildCardFileName(c)
-            ].map(escapeCsv).join(";"));
-            return "\uFEFF" + [headers.join(";"), ...rows].join("\r\n");
-        }
-
-        function exportCsv() {
-            if (!state.cards.length) {
-                showToast("Aucune carte à exporter en CSV.", "warning");
-                return;
-            }
-            const csv = buildCsvContent(state.cards);
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-            downloadBlob(blob, "ScanCardPro_Contacts.csv");
-            showToast("Fichier CSV téléchargé.", "success");
-        }
-
-        async function exportZip() {
-            if (!state.cards.length) {
-                showToast("Aucune carte à exporter en ZIP.", "warning");
-                return;
-            }
-            try {
-                const zip = new JSZip();
-                const root = zip.folder("Cartes_de_Visite");
-                root.file("contacts.csv", buildCsvContent(state.cards));
-
-                for (const card of state.cards) {
-                    const folderName = sanitizeFilePart(card.entreprise, "Sans_Entreprise");
-                    const fileName = card.fileName || buildCardFileName(card);
-                    const subFolder = root.folder(folderName);
-                    if (card.imageDataUrl && card.imageDataUrl.includes(",")) {
-                        const base64 = card.imageDataUrl.split(",")[1];
-                        subFolder.file(fileName, base64, { base64: true });
-                    }
-                    subFolder.file(fileName.replace(/\.jpg$/i, ".vcf"), generateVCardString(card));
-                }
-
-                const blob = await zip.generateAsync({ type: "blob" });
-                downloadBlob(blob, "ScanCardPro_Dossiers_Entreprises.zip");
-                showToast("Archive ZIP triée par dossiers téléchargée !", "success");
-            } catch (err) {
-                showToast("Erreur lors de la création de l'archive ZIP.", "error");
-            }
-        }
-
-        // =====================================================================
-        // 7. GÉNÉRATION DE CARTES D'EXEMPLE RÉALISTES
-        // =====================================================================
-        const SAMPLE_CARDS = [
-            {
-                entreprise: "Atelier Nova",
-                nom: "Moreau",
-                prenom: "Claire",
-                poste: "Directrice Artistique",
-                email: "claire.moreau@atelier-nova.fr",
-                telephone: "+33 6 42 18 90 31",
-                siteWeb: "www.atelier-nova.fr",
-                adresse: "28 Rue de Turenne, 75003 Paris",
-                notes: "Rencontrée au salon Design & Tech",
-                accent: "#4f46e5"
-            },
-            {
-                entreprise: "Helios Energie",
-                nom: "Bernard",
-                prenom: "Lucas",
-                poste: "Responsable Partenariats",
-                email: "l.bernard@helios-energie.fr",
-                telephone: "+33 6 71 29 44 10",
-                siteWeb: "www.helios-energie.fr",
-                adresse: "15 Cours de l'Intendance, 33000 Bordeaux",
-                notes: "Projet solaire Q3",
-                accent: "#059669"
-            },
-            {
-                entreprise: "Atelier Nova",
-                nom: "Lefevre",
-                prenom: "Thomas",
-                poste: "Lead Développeur",
-                email: "thomas.lefevre@atelier-nova.fr",
-                telephone: "+33 6 58 03 77 12",
-                siteWeb: "www.atelier-nova.fr",
-                adresse: "28 Rue de Turenne, 75003 Paris",
-                notes: "Contact technique",
-                accent: "#0284c7"
-            }
-        ];
-
-        function generateSampleCardImage(sample) {
-            const canvas = document.createElement("canvas");
-            canvas.width = 720;
-            canvas.height = 420;
-            const ctx = canvas.getContext("2d");
-
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, 720, 420);
-
-            ctx.fillStyle = sample.accent || "#4f46e5";
-            ctx.fillRect(0, 0, 22, 420);
-
-            ctx.fillStyle = "#f8fafc";
-            ctx.fillRect(22, 0, 698, 110);
-
-            ctx.fillStyle = sample.accent || "#4f46e5";
-            ctx.font = "bold 30px Inter, sans-serif";
-            ctx.fillText(sample.entreprise.toUpperCase(), 58, 68);
-
-            ctx.fillStyle = "#0f172a";
-            ctx.font = "bold 34px Inter, sans-serif";
-            ctx.fillText(`${sample.prenom} ${sample.nom}`, 58, 178);
-
-            ctx.fillStyle = "#64748b";
-            ctx.font = "500 20px Inter, sans-serif";
-            ctx.fillText(sample.poste, 58, 212);
-
-            ctx.fillStyle = "#334155";
-            ctx.font = "400 18px Inter, sans-serif";
-            ctx.fillText(`Tel : ${sample.telephone}`, 58, 280);
-            ctx.fillText(`Email : ${sample.email}`, 58, 312);
-            ctx.fillText(`Web : ${sample.siteWeb}`, 58, 344);
-            ctx.fillStyle = "#64748b";
-            ctx.font = "400 16px Inter, sans-serif";
-            ctx.fillText(sample.adresse, 58, 382);
-
-            return canvas.toDataURL("image/jpeg", 0.9);
-        }
-
-        async function addSampleCard() {
-            const sample = SAMPLE_CARDS[state.cards.length % SAMPLE_CARDS.length];
-            const card = {
-                id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-                entreprise: sample.entreprise,
-                nom: sample.nom,
-                prenom: sample.prenom,
-                poste: sample.poste,
-                email: sample.email,
-                telephone: sample.telephone,
-                siteWeb: sample.siteWeb,
-                adresse: sample.adresse,
-                notes: sample.notes,
-                imageDataUrl: generateSampleCardImage(sample),
-                createdAt: Date.now(),
-                syncStatus: "none"
-            };
-            card.fileName = buildCardFileName(card);
-            card.syncStatus = await syncCardToWebhook("upsert", card);
-            await putCardInDb(card);
-            state.cards.push(card);
-            renderAll();
-            showToast(`Carte "${card.entreprise} — ${card.prenom} ${card.nom}" ajoutée !`, "success");
-        }
-
-        // =====================================================================
-        // 8. RENDU DE L'INTERFACE (DOSSIERS + CARTES GRILLE/LISTE)
-        // =====================================================================
-        function getFilteredAndSortedCards() {
-            const q = state.searchQuery.trim().toLowerCase();
-            let list = state.cards.filter(card => {
-                if (state.activeFolder !== "__ALL__") {
-                    const folderName = (card.entreprise || "Sans entreprise").trim();
-                    if (folderName !== state.activeFolder) return false;
-                }
-                if (!q) return true;
-                const haystack = [
-                    card.entreprise, card.nom, card.prenom, card.poste,
-                    card.email, card.telephone, card.adresse, card.notes
-                ].join(" ").toLowerCase();
-                return haystack.includes(q);
-            });
-
-            list.sort((a, b) => {
-                if (state.sortBy === "date") return (b.createdAt || 0) - (a.createdAt || 0);
-                const valA = String(a[state.sortBy] || "").toLowerCase();
-                const valB = String(b[state.sortBy] || "").toLowerCase();
-                return valA.localeCompare(valB, "fr");
-            });
-            return list;
-        }
-
-        function renderFolders() {
-            const folderList = document.getElementById("folderList");
-            const folderMap = new Map();
-            state.cards.forEach(c => {
-                const name = (c.entreprise || "Sans entreprise").trim();
-                folderMap.set(name, (folderMap.get(name) || 0) + 1);
-            });
-
-            const sortedFolders = Array.from(folderMap.entries()).sort((a, b) => a[0].localeCompare(b[0], "fr"));
-            document.getElementById("folderCountBadge").textContent = String(sortedFolders.length);
-
-            if (state.activeFolder !== "__ALL__" && !folderMap.has(state.activeFolder)) {
-                state.activeFolder = "__ALL__";
-            }
-
-            const renderBtn = (key, label, count, icon) => {
-                const active = state.activeFolder === key;
-                return `
-                    <button type="button" data-folder="${escapeHtml(key)}" class="folder-item-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm transition-all ${active ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-600 hover:bg-slate-100 font-medium"}">
-                        <span class="flex items-center gap-2.5 min-w-0">
-                            <i data-lucide="${icon}" class="w-4 h-4 shrink-0 ${active ? "text-indigo-600" : "text-slate-400"}"></i>
-                            <span class="truncate">${escapeHtml(label)}</span>
-                        </span>
-                        <span class="text-xs px-2 py-0.5 rounded-full ${active ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-500"}">${count}</span>
-                    </button>
-                `;
-            };
-
-            let html = renderBtn("__ALL__", "Tous les contacts", state.cards.length, "layers");
-            if (sortedFolders.length > 0) {
-                html += `<div class="my-2 border-t border-slate-100"></div>`;
-                html += sortedFolders.map(([name, count]) => renderBtn(name, name, count, "folder")).join("");
-            }
-
-            folderList.innerHTML = html;
-            lucide.createIcons({ root: folderList });
-
-            folderList.querySelectorAll(".folder-item-btn").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    state.activeFolder = btn.dataset.folder;
-                    closeMobileSidebar();
-                    renderAll();
-                });
-            });
-        }
-
-        function renderSyncPill(status) {
-            if (status === "synced") {
-                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="check" class="w-3 h-3"></i>Sync Cloud</span>`;
-            }
-            if (status === "error") {
-                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200"><i data-lucide="alert-circle" class="w-3 h-3"></i>Erreur Sync</span>`;
-            }
-            return "";
-        }
-
-        function renderCards() {
-            const container = document.getElementById("cardsContainer");
-            const filtered = getFilteredAndSortedCards();
-
-            document.getElementById("activeFolderTitle").textContent =
-                state.activeFolder === "__ALL__" ? "Tous les contacts" : state.activeFolder;
-            document.getElementById("activeFolderSubtitle").textContent =
-                `${filtered.length} carte${filtered.length > 1 ? "s" : ""} affichée${filtered.length > 1 ? "s" : ""}`;
-
-            if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center flex flex-col items-center justify-center">
-                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-                            <i data-lucide="contact" class="w-7 h-7"></i>
-                        </div>
-                        <h3 class="text-sm font-bold text-slate-800">Aucune carte de visite trouvée</h3>
-                        <p class="text-xs text-slate-500 mt-1 max-w-md">Scannez une carte avec votre appareil photo, importez une image ou ajoutez une carte d'exemple pour tester le classement automatique.</p>
-                        <button type="button" id="emptyAddSampleBtn" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                            <span>Ajouter une carte d'exemple</span>
-                        </button>
-                    </div>
-                `;
-                lucide.createIcons({ root: container });
-                document.getElementById("emptyAddSampleBtn")?.addEventListener("click", addSampleCard);
-                return;
-            }
-
-            if (state.viewMode === "grid") {
-                container.innerHTML = `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                        ${filtered.map(card => `
-                            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col">
-                                <div class="relative aspect-[1.75/1] bg-slate-100 overflow-hidden cursor-pointer group" data-action="lightbox" data-id="${escapeHtml(card.id)}">
-                                    <img src="${card.imageDataUrl || ""}" alt="${escapeHtml(card.entreprise)}" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200">
-                                    <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-semibold backdrop-blur-xs max-w-[75%] truncate">
-                                        ${escapeHtml(card.entreprise || "Sans entreprise")}
-                                    </div>
-                                    <div class="absolute bottom-2 right-2 p-1.5 rounded-lg bg-slate-900/60 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-                                    </div>
-                                </div>
-                                <div class="p-4 flex-1 flex flex-col gap-2.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml([card.prenom, card.nom].filter(Boolean).join(" ") || "Sans nom")}</h3>
-                                            <p class="text-xs text-slate-500 truncate">${escapeHtml(card.poste || "Poste non précisé")}</p>
-                                        </div>
-                                        ${renderSyncPill(card.syncStatus)}
-                                    </div>
-                                    <div class="space-y-1 text-xs text-slate-600">
-                                        ${card.telephone ? `<a href="tel:${escapeHtml(card.telephone)}" class="flex items-center gap-2 hover:text-indigo-600 truncate"><i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><span>${escapeHtml(card.telephone)}</span></a>` : ""}
-                                        ${card.email ? `<a href="mailto:${escapeHtml(card.email)}" class="flex items-center gap-2 hover:text-indigo-600 truncate"><i data-lucide="mail" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><span class="truncate">${escapeHtml(card.email)}</span></a>` : ""}
-                                        ${card.adresse ? `<div class="flex items-center gap-2 text-slate-500 truncate"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><span class="truncate">${escapeHtml(card.adresse)}</span></div>` : ""}
-                                    </div>
-                                    <p class="text-[10px] font-mono text-slate-400 truncate mt-auto pt-1">${escapeHtml(card.fileName || buildCardFileName(card))}</p>
-                                </div>
-                                <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1.5">
-                                    <div class="flex items-center gap-1.5">
-                                        <button type="button" data-action="vcf" data-id="${escapeHtml(card.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors" title="Envoyer vers le téléphone (.vcf)">
-                                            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
-                                            <span>Sync (.vcf)</span>
-                                        </button>
-                                        <button type="button" data-action="qr" data-id="${escapeHtml(card.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors" title="Afficher le QR Code contact">
-                                            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-                                            <span>QR</span>
-                                        </button>
-                                    </div>
-                                    <div class="flex items-center gap-1">
-                                        <button type="button" data-action="edit" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-white rounded-lg transition-colors" title="Modifier">
-                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                        </button>
-                                        <button type="button" data-action="delete" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-white rounded-lg transition-colors" title="Supprimer">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </article>
-                        `).join("")}
-                    </div>
-                `;
-            } else {
-                container.innerHTML = `
-                    <div class="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
-                        ${filtered.map(card => `
-                            <div class="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
-                                <div class="flex items-center gap-3.5 min-w-0">
-                                    <img src="${card.imageDataUrl || ""}" alt="${escapeHtml(card.entreprise)}" data-action="lightbox" data-id="${escapeHtml(card.id)}" class="w-16 h-10 rounded-lg object-cover border border-slate-200 cursor-pointer shrink-0">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-2 flex-wrap">
-                                            <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml([card.prenom, card.nom].filter(Boolean).join(" ") || "Sans nom")}</span>
-                                            <span class="px-2 py-0.5 text-[11px] font-semibold bg-indigo-50 text-indigo-700 rounded-md">${escapeHtml(card.entreprise || "Sans entreprise")}</span>
-                                            ${renderSyncPill(card.syncStatus)}
-                                        </div>
-                                        <p class="text-xs text-slate-500 truncate mt-0.5">
-                                            ${[card.poste, card.telephone, card.email].filter(Boolean).map(escapeHtml).join(" • ") || "Aucune coordonnée"}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                                    <button type="button" data-action="vcf" data-id="${escapeHtml(card.id)}" class="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg">Sync (.vcf)</button>
-                                    <button type="button" data-action="qr" data-id="${escapeHtml(card.id)}" class="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg" title="QR Code"><i data-lucide="qr-code" class="w-4 h-4"></i></button>
-                                    <button type="button" data-action="edit" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg" title="Modifier"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                                    <button type="button" data-action="delete" data-id="${escapeHtml(card.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Supprimer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                                </div>
-                            </div>
-                        `).join("")}
-                    </div>
-                `;
-            }
-
-            lucide.createIcons({ root: container });
-            attachCardActionHandlers(container);
-        }
-
-        function attachCardActionHandlers(container) {
-            container.querySelectorAll("[data-action]").forEach(el => {
-                el.addEventListener("click", () => {
-                    const action = el.dataset.action;
-                    const id = el.dataset.id;
-                    const card = state.cards.find(c => c.id === id);
-                    if (!card) return;
-
-                    if (action === "lightbox") {
-                        document.getElementById("lightboxImage").src = card.imageDataUrl || "";
-                        document.getElementById("lightboxCaption").textContent = `${card.entreprise || ""} — ${[card.prenom, card.nom].filter(Boolean).join(" ")}`;
-                        document.getElementById("lightboxModal").classList.remove("hidden");
-                    } else if (action === "vcf") {
-                        downloadSingleVcf(card);
-                        showToast("Fiche contact .vcf prête pour votre téléphone.", "success");
-                    } else if (action === "qr") {
-                        openQrModal(card);
-                    } else if (action === "edit") {
-                        openCardModalForEdit(card);
-                    } else if (action === "delete") {
-                        pendingDeleteId = card.id;
-                        document.getElementById("deleteModalDesc").textContent =
-                            `Voulez-vous vraiment supprimer la carte de ${[card.prenom, card.nom].filter(Boolean).join(" ") || card.entreprise} ?`;
-                        document.getElementById("deleteModal").classList.remove("hidden");
-                    }
-                });
-            });
-        }
-
-        function renderAll() {
-            renderFolders();
-            renderCards();
-        }
-
-        // =====================================================================
-        // 9. MODALES CARTE & IMPORT FICHIERS
-        // =====================================================================
-        function updateModalFileNamePreview() {
-            const fakeCard = {
-                entreprise: document.getElementById("fieldEntreprise").value,
-                nom: document.getElementById("fieldNom").value,
-                prenom: document.getElementById("fieldPrenom").value
-            };
-            document.getElementById("cardModalFileNamePreview").textContent = buildCardFileName(fakeCard);
-        }
-
-        function openCardModalForNew(imageDataUrl) {
-            currentModalImageDataUrl = imageDataUrl;
-            document.getElementById("cardForm").reset();
-            document.getElementById("fieldCardId").value = "";
-            document.getElementById("cardModalTitle").textContent = "Nouvelle carte de visite";
-            document.getElementById("modalImagePreview").src = imageDataUrl;
-            updateModalFileNamePreview();
-            setAiBanner(null, "");
-            document.getElementById("cardModal").classList.remove("hidden");
-            runAiExtractionInModal();
-        }
-
-        function openCardModalForEdit(card) {
-            currentModalImageDataUrl = card.imageDataUrl || "";
-            document.getElementById("fieldCardId").value = card.id;
-            document.getElementById("fieldEntreprise").value = card.entreprise || "";
-            document.getElementById("fieldNom").value = card.nom || "";
-            document.getElementById("fieldPrenom").value = card.prenom || "";
-            document.getElementById("fieldPoste").value = card.poste || "";
-            document.getElementById("fieldEmail").value = card.email || "";
-            document.getElementById("fieldTelephone").value = card.telephone || "";
-            document.getElementById("fieldSiteWeb").value = card.siteWeb || "";
-            document.getElementById("fieldAdresse").value = card.adresse || "";
-            document.getElementById("fieldNotes").value = card.notes || "";
-            document.getElementById("cardModalTitle").textContent = "Modifier la carte de visite";
-            document.getElementById("modalImagePreview").src = currentModalImageDataUrl;
-            updateModalFileNamePreview();
-            setAiBanner(null, "");
-            document.getElementById("cardModal").classList.remove("hidden");
-        }
-
-        async function handleSelectedImageFiles(fileList) {
-            const files = Array.from(fileList || []).filter(f => f.type.startsWith("image/"));
-            if (!files.length) {
-                showToast("Veuillez sélectionner une image valide.", "warning");
-                return;
-            }
-            try {
-                const dataUrl = await compressImageFile(files[0]);
-                openCardModalForNew(dataUrl);
-            } catch (err) {
-                showToast("Impossible de charger l'image sélectionnée.", "error");
-            }
-        }
-
-        function closeMobileSidebar() {
-            document.getElementById("sidebar").classList.add("-translate-x-full");
-            document.getElementById("sidebarOverlay").classList.add("hidden");
-        }
-
-        // =====================================================================
-        // 10. AUTHENTIFICATION EMAIL/MOT DE PASSE (FIREBASE + FALLBACK SHA-256)
-        // =====================================================================
-        const LOCAL_ACCOUNTS_KEY = "scancard_pro_local_accounts_v1";
-        const LOCAL_SESSION_KEY = "scancard_pro_local_session_v1";
-
-        function isValidEmail(email) {
-            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        }
-
-        async function hashPasswordSha256(password) {
-            const data = new TextEncoder().encode(password);
-            const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-            return Array.from(new Uint8Array(hashBuffer))
-                .map(b => b.toString(16).padStart(2, "0"))
-                .join("");
-        }
-
-        function getLocalAccounts() {
-            try {
-                return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY) || "[]");
-            } catch {
-                return [];
-            }
-        }
-
-        function saveLocalAccounts(accounts) {
-            localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
-        }
-
-        function getStoredLocalSession() {
-            try {
-                const raw = localStorage.getItem(LOCAL_SESSION_KEY) || sessionStorage.getItem(LOCAL_SESSION_KEY);
-                return raw ? JSON.parse(raw) : null;
-            } catch {
-                return null;
-            }
-        }
-
-        function setStoredLocalSession(userObj, rememberMe) {
-            localStorage.removeItem(LOCAL_SESSION_KEY);
-            sessionStorage.removeItem(LOCAL_SESSION_KEY);
-            const target = rememberMe ? localStorage : sessionStorage;
-            target.setItem(LOCAL_SESSION_KEY, JSON.stringify(userObj));
-        }
-
-        function clearStoredLocalSession() {
-            localStorage.removeItem(LOCAL_SESSION_KEY);
-            sessionStorage.removeItem(LOCAL_SESSION_KEY);
-        }
-
-        function shouldUseLocalFallback(errorCode) {
-            return [
-                "auth/operation-not-allowed",
-                "auth/configuration-not-found",
-                "auth/api-key-not-valid",
-                "auth/invalid-api-key",
-                "auth/network-request-failed"
-            ].includes(errorCode);
-        }
-
-        function evaluatePasswordStrength(password) {
-            if (!password) return { level: 0, label: "—", width: "0%", color: "bg-slate-200", textColor: "text-slate-400" };
-            let score = 0;
-            if (password.length >= 6) score++;
-            if (password.length >= 10) score++;
-            if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++;
-            if (/\d/.test(password)) score++;
-            if (/[^A-Za-z0-9]/.test(password)) score++;
-
-            if (score <= 2) {
-                return { level: 1, label: "Faible", width: "33%", color: "bg-rose-500", textColor: "text-rose-600" };
-            }
-            if (score <= 3) {
-                return { level: 2, label: "Moyen", width: "66%", color: "bg-amber-500", textColor: "text-amber-600" };
-            }
-            return { level: 3, label: "Fort", width: "100%", color: "bg-emerald-500", textColor: "text-emerald-600" };
-        }
-
-        function updatePasswordStrengthUI(password) {
-            const bar = document.getElementById("passwordStrengthBar");
-            const label = document.getElementById("passwordStrengthLabel");
-            const res = evaluatePasswordStrength(password);
-            bar.style.width = res.width;
-            bar.className = `h-full rounded-full transition-all duration-300 ${res.color}`;
-            label.textContent = res.label;
-            label.className = `font-semibold ${res.textColor}`;
-        }
-
-        async function enterAuthenticatedApp(user) {
-            currentUser = user;
-            const loadingScreen = document.getElementById("authLoadingScreen");
-            const authScreen = document.getElementById("authScreen");
-            const appShell = document.getElementById("appShell");
-
-            loadingScreen.classList.add("hidden");
-            authScreen.classList.add("hidden");
-            appShell.classList.remove("hidden");
-            appShell.classList.add("flex");
-
-            updateHeaderUserUI(user);
-            loadSyncSettings();
-
-            try {
-                await openDatabase(user.uid);
-                await loadAllCards();
-            } catch (err) {
-                showToast("Erreur d'ouverture de la base locale IndexedDB.", "error");
-            }
-        }
-
-        function leaveAuthenticatedApp() {
-            currentUser = null;
-            closeDatabase();
-            state.cards = [];
-            state.activeFolder = "__ALL__";
-            state.searchQuery = "";
-            document.getElementById("searchInput").value = "";
-            document.getElementById("authForm").reset();
-            document.getElementById("resetPasswordForm").reset();
-            updatePasswordStrengthUI("");
-            hideAuthAlert();
-            setAuthMode("login");
-
-            const loadingScreen = document.getElementById("authLoadingScreen");
-            const authScreen = document.getElementById("authScreen");
-            const appShell = document.getElementById("appShell");
-            loadingScreen.classList.add("hidden");
-            appShell.classList.add("hidden");
-            appShell.classList.remove("flex");
-            authScreen.classList.remove("hidden");
-        }
-
-        function translateAuthError(code) {
-            const messages = {
-                "auth/invalid-credential": "Adresse e-mail ou mot de passe incorrect.",
-                "auth/user-not-found": "Aucun compte n'est associé à cette adresse e-mail.",
-                "auth/wrong-password": "Mot de passe incorrect.",
-                "auth/email-already-in-use": "Cette adresse e-mail est déjà utilisée par un autre compte.",
-                "auth/weak-password": "Le mot de passe doit contenir au moins 6 caractères.",
-                "auth/invalid-email": "L'adresse e-mail saisie n'est pas valide.",
-                "auth/too-many-requests": "Trop de tentatives. Veuillez réessayer dans quelques minutes.",
-                "auth/network-request-failed": "Erreur réseau. Vérifiez votre connexion Internet."
-            };
-            return messages[code] || "Une erreur d'authentification est survenue. Veuillez réessayer.";
-        }
-
-        function showAuthAlert(message, type = "error") {
-            const box = document.getElementById("authAlertBox");
-            const icon = document.getElementById("authAlertIcon");
-            const text = document.getElementById("authAlertText");
-            const isSuccess = type === "success";
-            box.className = `rounded-xl p-3.5 text-xs font-medium flex items-start gap-2.5 ${
-                isSuccess
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                    : "bg-rose-50 text-rose-700 border border-rose-200"
-            }`;
-            icon.setAttribute("data-lucide", isSuccess ? "check-circle-2" : "alert-circle");
-            text.textContent = message;
-            box.classList.remove("hidden");
-            lucide.createIcons({ root: box });
-        }
-
-        function hideAuthAlert() {
-            document.getElementById("authAlertBox").classList.add("hidden");
-        }
-
-        function setAuthMode(mode) {
-            authMode = mode;
-            hideAuthAlert();
-
-            const tabLogin = document.getElementById("tabLoginBtn");
-            const tabRegister = document.getElementById("tabRegisterBtn");
-            const authForm = document.getElementById("authForm");
-            const resetForm = document.getElementById("resetPasswordForm");
-            const nameGroup = document.getElementById("authNameGroup");
-            const confirmGroup = document.getElementById("authConfirmGroup");
-            const strengthGroup = document.getElementById("passwordStrengthGroup");
-            const rememberGroup = document.getElementById("authRememberGroup");
-            const forgotBtn = document.getElementById("forgotPasswordBtn");
-            const submitText = document.getElementById("authSubmitText");
-            const passwordInput = document.getElementById("authPassword");
-            const confirmInput = document.getElementById("authConfirmPassword");
-
-            resetForm.classList.add("hidden");
-            authForm.classList.remove("hidden");
-
-            if (mode === "register") {
-                tabRegister.className = "py-2.5 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-xs transition-all";
-                tabLogin.className = "py-2.5 text-sm font-medium rounded-xl text-slate-500 hover:text-slate-800 transition-all";
-                nameGroup.classList.remove("hidden");
-                confirmGroup.classList.remove("hidden");
-                strengthGroup.classList.remove("hidden");
-                rememberGroup.classList.add("hidden");
-                forgotBtn.classList.add("hidden");
-                submitText.textContent = "Créer mon compte";
-                passwordInput.setAttribute("autocomplete", "new-password");
-                confirmInput.required = true;
-                updatePasswordStrengthUI(passwordInput.value);
-            } else {
-                tabLogin.className = "py-2.5 text-sm font-semibold rounded-xl bg-white text-indigo-600 shadow-xs transition-all";
-                tabRegister.className = "py-2.5 text-sm font-medium rounded-xl text-slate-500 hover:text-slate-800 transition-all";
-                nameGroup.classList.add("hidden");
-                confirmGroup.classList.add("hidden");
-                strengthGroup.classList.add("hidden");
-                rememberGroup.classList.remove("hidden");
-                forgotBtn.classList.remove("hidden");
-                submitText.textContent = "Se connecter";
-                passwordInput.setAttribute("autocomplete", "current-password");
-                confirmInput.required = false;
-            }
-        }
-
-        function updateHeaderUserUI(user) {
-            const label = (user.email && user.email.trim()) ? user.email.trim() : (user.displayName || "Utilisateur");
-            const sourceForInitials = (user.displayName && user.displayName.trim()) ? user.displayName.trim() : label;
-            const initials = sourceForInitials
-                .split(/[\s@._-]+/)
-                .filter(Boolean)
-                .slice(0, 2)
-                .map(part => part[0].toUpperCase())
-                .join("") || "U";
-
-            document.getElementById("headerUserName").textContent = label;
-            document.getElementById("headerUserName").title = label;
-            document.getElementById("headerUserAvatar").textContent = initials;
-        }
-
-        function initAuthEvents() {
-            document.getElementById("tabLoginBtn").addEventListener("click", () => setAuthMode("login"));
-            document.getElementById("tabRegisterBtn").addEventListener("click", () => setAuthMode("register"));
-
-            document.getElementById("authPassword").addEventListener("input", (e) => {
-                if (authMode === "register") {
-                    updatePasswordStrengthUI(e.target.value);
-                }
-            });
-
-            const setupPasswordToggle = (btnId, inputId) => {
-                const btn = document.getElementById(btnId);
-                const input = document.getElementById(inputId);
-                btn.addEventListener("click", () => {
-                    const isHidden = input.type === "password";
-                    input.type = isHidden ? "text" : "password";
-                    btn.innerHTML = `<i data-lucide="${isHidden ? "eye-off" : "eye"}" class="w-4 h-4"></i>`;
-                    lucide.createIcons({ root: btn });
-                });
-            };
-            setupPasswordToggle("togglePasswordBtn", "authPassword");
-            setupPasswordToggle("toggleConfirmPasswordBtn", "authConfirmPassword");
-
-            document.getElementById("authForm").addEventListener("submit", async (e) => {
-                e.preventDefault();
-                hideAuthAlert();
-
-                const email = document.getElementById("authEmail").value.trim().toLowerCase();
-                const password = document.getElementById("authPassword").value;
-                const fullName = document.getElementById("authFullName").value.trim();
-                const confirmPassword = document.getElementById("authConfirmPassword").value;
-                const rememberMe = document.getElementById("authRememberMe").checked;
-                const submitBtn = document.getElementById("authSubmitBtn");
-
-                if (!isValidEmail(email)) {
-                    showAuthAlert("Veuillez saisir une adresse e-mail valide.");
-                    return;
-                }
-                if (password.length < 6) {
-                    showAuthAlert("Le mot de passe doit contenir au moins 6 caractères.");
-                    return;
-                }
-                if (authMode === "register") {
-                    if (!fullName) {
-                        showAuthAlert("Veuillez saisir votre nom et prénom.");
-                        return;
-                    }
-                    if (password !== confirmPassword) {
-                        showAuthAlert("Les deux mots de passe ne correspondent pas.");
-                        return;
-                    }
-                }
-
-                submitBtn.disabled = true;
-                try {
-                    if (auth) {
-                        try {
-                            await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
-                            if (authMode === "register") {
-                                const cred = await createUserWithEmailAndPassword(auth, email, password);
-                                await updateProfile(cred.user, { displayName: fullName });
-                                updateHeaderUserUI(cred.user);
-                            } else {
-                                await signInWithEmailAndPassword(auth, email, password);
-                            }
-                            return;
-                        } catch (fbErr) {
-                            if (!shouldUseLocalFallback(fbErr.code)) {
-                                showAuthAlert(translateAuthError(fbErr.code));
-                                return;
-                            }
-                        }
-                    }
-
-                    // Authentification locale sécurisée (Web Crypto SHA-256)
-                    const accounts = getLocalAccounts();
-                    const passwordHash = await hashPasswordSha256(password);
-
-                    if (authMode === "register") {
-                        if (accounts.some(acc => acc.email === email)) {
-                            showAuthAlert("Cette adresse e-mail est déjà utilisée par un autre compte.");
-                            return;
-                        }
-                        const newUser = {
-                            uid: "local_" + (await hashPasswordSha256(email)).slice(0, 20),
-                            email,
-                            displayName: fullName,
-                            passwordHash,
-                            isLocal: true
-                        };
-                        accounts.push(newUser);
-                        saveLocalAccounts(accounts);
-                        const sessionUser = { uid: newUser.uid, email: newUser.email, displayName: newUser.displayName, isLocal: true };
-                        setStoredLocalSession(sessionUser, true);
-                        await enterAuthenticatedApp(sessionUser);
-                    } else {
-                        const found = accounts.find(acc => acc.email === email);
-                        if (!found || found.passwordHash !== passwordHash) {
-                            showAuthAlert("Adresse e-mail ou mot de passe incorrect.");
-                            return;
-                        }
-                        const sessionUser = { uid: found.uid, email: found.email, displayName: found.displayName, isLocal: true };
-                        setStoredLocalSession(sessionUser, rememberMe);
-                        await enterAuthenticatedApp(sessionUser);
-                    }
-                } finally {
-                    submitBtn.disabled = false;
-                }
-            });
-
-            document.getElementById("forgotPasswordBtn").addEventListener("click", () => {
-                hideAuthAlert();
-                document.getElementById("resetEmail").value = document.getElementById("authEmail").value.trim();
-                document.getElementById("authForm").classList.add("hidden");
-                document.getElementById("resetPasswordForm").classList.remove("hidden");
-            });
-
-            document.getElementById("backToLoginBtn").addEventListener("click", () => {
-                setAuthMode("login");
-            });
-
-            document.getElementById("resetPasswordForm").addEventListener("submit", async (e) => {
-                e.preventDefault();
-                hideAuthAlert();
-                const email = document.getElementById("resetEmail").value.trim().toLowerCase();
-                if (!isValidEmail(email)) {
-                    showAuthAlert("Veuillez saisir une adresse e-mail valide.");
-                    return;
-                }
-                const btn = document.getElementById("resetSubmitBtn");
-                btn.disabled = true;
-                try {
-                    if (auth) {
-                        try {
-                            await sendPasswordResetEmail(auth, email);
-                            showAuthAlert("Un e-mail de réinitialisation vient d'être envoyé à votre adresse.", "success");
-                            return;
-                        } catch (fbErr) {
-                            if (!shouldUseLocalFallback(fbErr.code)) {
-                                showAuthAlert(translateAuthError(fbErr.code));
-                                return;
-                            }
-                        }
-                    }
-                    const accounts = getLocalAccounts();
-                    if (accounts.some(acc => acc.email === email)) {
-                        showAuthAlert("Demande enregistrée : un lien de réinitialisation a été simulé pour ce compte local.", "success");
-                    } else {
-                        showAuthAlert("Aucun compte n'est associé à cette adresse e-mail.");
-                    }
-                } finally {
-                    btn.disabled = false;
-                }
-            });
-
-            document.getElementById("logoutBtn").addEventListener("click", async () => {
-                clearStoredLocalSession();
-                if (auth && auth.currentUser) {
-                    try {
-                        await signOut(auth);
-                    } catch (err) {
-                        showToast("Erreur lors de la déconnexion.", "error");
-                        return;
-                    }
-                }
-                leaveAuthenticatedApp();
-                showToast("Vous êtes déconnecté.", "info");
-            });
-        }
-
-        // =====================================================================
-        // 11. ÉVÉNEMENTS DE L'APPLICATION PRINCIPALE
-        // =====================================================================
-        function initEvents() {
-            // Sidebar mobile
-            document.getElementById("mobileMenuBtn").addEventListener("click", () => {
-                document.getElementById("sidebar").classList.remove("-translate-x-full");
-                document.getElementById("sidebarOverlay").classList.remove("hidden");
-            });
-            document.getElementById("closeSidebarBtn").addEventListener("click", closeMobileSidebar);
-            document.getElementById("sidebarOverlay").addEventListener("click", closeMobileSidebar);
-
-            // Caméra & Import fichiers
-            const cameraInput = document.getElementById("cameraInput");
-            const fileInput = document.getElementById("fileInput");
-
-            document.getElementById("scanCameraBtn").addEventListener("click", () => cameraInput.click());
-            document.getElementById("importFileBtn").addEventListener("click", () => fileInput.click());
-            document.getElementById("replaceImageBtn").addEventListener("click", () => fileInput.click());
-
-            cameraInput.addEventListener("change", (e) => {
-                handleSelectedImageFiles(e.target.files);
-                e.target.value = "";
-            });
-            fileInput.addEventListener("change", (e) => {
-                handleSelectedImageFiles(e.target.files);
-                e.target.value = "";
-            });
-
-            // Glisser-déposer
-            const dropZone = document.getElementById("dropZone");
-            dropZone.addEventListener("click", (e) => {
-                if (e.target.closest("#addSampleBtnTop")) return;
-                fileInput.click();
-            });
-            ["dragenter", "dragover"].forEach(evt => {
-                dropZone.addEventListener(evt, (e) => {
-                    e.preventDefault();
-                    dropZone.classList.add("drag-active");
-                });
-            });
-            ["dragleave", "drop"].forEach(evt => {
-                dropZone.addEventListener(evt, (e) => {
-                    e.preventDefault();
-                    dropZone.classList.remove("drag-active");
-                });
-            });
-            dropZone.addEventListener("drop", (e) => {
-                handleSelectedImageFiles(e.dataTransfer.files);
-            });
-
-            // Boutons Carte d'exemple
-            document.getElementById("addSampleBtnTop").addEventListener("click", addSampleCard);
-            document.getElementById("addSampleBtnSidebar").addEventListener("click", () => {
-                closeMobileSidebar();
-                addSampleCard();
-            });
-
-            // Recherche, Tri, Vue Grille/Liste
-            const searchInput = document.getElementById("searchInput");
-            const clearSearchBtn = document.getElementById("clearSearchBtn");
-            searchInput.addEventListener("input", () => {
-                state.searchQuery = searchInput.value;
-                clearSearchBtn.classList.toggle("hidden", !state.searchQuery);
-                renderCards();
-            });
-            clearSearchBtn.addEventListener("click", () => {
-                searchInput.value = "";
-                state.searchQuery = "";
-                clearSearchBtn.classList.add("hidden");
-                renderCards();
-            });
-
-            document.getElementById("sortSelect").addEventListener("change", (e) => {
-                state.sortBy = e.target.value;
-                renderCards();
-            });
-
-            const viewGridBtn = document.getElementById("viewGridBtn");
-            const viewListBtn = document.getElementById("viewListBtn");
-            viewGridBtn.addEventListener("click", () => {
-                state.viewMode = "grid";
-                viewGridBtn.className = "p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all";
-                viewListBtn.className = "p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
-                renderCards();
-            });
-            viewListBtn.addEventListener("click", () => {
-                state.viewMode = "list";
-                viewListBtn.className = "p-1.5 rounded-lg bg-white text-indigo-600 shadow-xs transition-all";
-                viewGridBtn.className = "p-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
-                renderCards();
-            });
-
-            // Exports Desktop & Mobile
-            document.getElementById("exportZipBtn").addEventListener("click", exportZip);
-            document.getElementById("exportZipBtnMobile").addEventListener("click", exportZip);
-            document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
-            document.getElementById("exportCsvBtnMobile").addEventListener("click", exportCsv);
-            document.getElementById("exportAllVcfBtn").addEventListener("click", downloadAllVcf);
-            document.getElementById("exportAllVcfBtnMobile").addEventListener("click", downloadAllVcf);
-
-            // Modale Carte (fermeture, aperçu nom fichier, relance IA, soumission)
-            ["fieldEntreprise", "fieldNom", "fieldPrenom"].forEach(id => {
-                document.getElementById(id).addEventListener("input", updateModalFileNamePreview);
-            });
-            document.getElementById("reanalyzeAiBtn").addEventListener("click", runAiExtractionInModal);
-            document.getElementById("closeCardModalBtn").addEventListener("click", () => {
-                document.getElementById("cardModal").classList.add("hidden");
-            });
-            document.getElementById("cancelCardModalBtn").addEventListener("click", () => {
-                document.getElementById("cardModal").classList.add("hidden");
-            });
-
-            document.getElementById("cardForm").addEventListener("submit", async (e) => {
-                e.preventDefault();
-                const existingId = document.getElementById("fieldCardId").value;
-                const existing = state.cards.find(c => c.id === existingId);
-
-                const card = {
-                    id: existingId || ("card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)),
-                    entreprise: document.getElementById("fieldEntreprise").value.trim(),
-                    nom: document.getElementById("fieldNom").value.trim(),
-                    prenom: document.getElementById("fieldPrenom").value.trim(),
-                    poste: document.getElementById("fieldPoste").value.trim(),
-                    email: document.getElementById("fieldEmail").value.trim(),
-                    telephone: document.getElementById("fieldTelephone").value.trim(),
-                    siteWeb: document.getElementById("fieldSiteWeb").value.trim(),
-                    adresse: document.getElementById("fieldAdresse").value.trim(),
-                    notes: document.getElementById("fieldNotes").value.trim(),
-                    imageDataUrl: currentModalImageDataUrl || existing?.imageDataUrl || "",
-                    createdAt: existing?.createdAt || Date.now(),
-                    syncStatus: existing?.syncStatus || "none"
-                };
-                card.fileName = buildCardFileName(card);
-
-                try {
-                    card.syncStatus = await syncCardToWebhook("upsert", card);
-                    await putCardInDb(card);
-                    const idx = state.cards.findIndex(c => c.id === card.id);
-                    if (idx >= 0) state.cards[idx] = card;
-                    else state.cards.push(card);
-
-                    document.getElementById("cardModal").classList.add("hidden");
-                    renderAll();
-
-                    if (syncSettings.autoVcfEnabled) {
-                        downloadSingleVcf(card);
-                    }
-                    showToast(existingId ? "Carte mise à jour et classée." : "Carte enregistrée dans son dossier !", "success");
-                } catch (err) {
-                    showToast("Erreur lors de l'enregistrement de la carte.", "error");
-                }
-            });
-
-            // Modale Sync Téléphone
-            document.getElementById("openSyncModalBtn").addEventListener("click", () => {
-                document.getElementById("syncWebhookEnabled").checked = !!syncSettings.webhookEnabled;
-                document.getElementById("syncWebhookUrl").value = syncSettings.webhookUrl || "";
-                document.getElementById("syncAutoVcfEnabled").checked = !!syncSettings.autoVcfEnabled;
-                document.getElementById("syncModal").classList.remove("hidden");
-            });
-            document.getElementById("closeSyncModalBtn").addEventListener("click", () => {
-                document.getElementById("syncModal").classList.add("hidden");
-            });
-            document.getElementById("cancelSyncModalBtn").addEventListener("click", () => {
-                document.getElementById("syncModal").classList.add("hidden");
-            });
-            document.getElementById("saveSyncSettingsBtn").addEventListener("click", () => {
-                syncSettings = {
-                    webhookEnabled: document.getElementById("syncWebhookEnabled").checked,
-                    webhookUrl: document.getElementById("syncWebhookUrl").value.trim(),
-                    autoVcfEnabled: document.getElementById("syncAutoVcfEnabled").checked
-                };
-                saveSyncSettingsToStorage();
-                document.getElementById("syncModal").classList.add("hidden");
-                showToast("Réglages de synchronisation téléphone enregistrés.", "success");
-            });
-            document.getElementById("testWebhookBtn").addEventListener("click", async () => {
-                const url = document.getElementById("syncWebhookUrl").value.trim();
-                if (!url) {
-                    showToast("Veuillez saisir une URL de Webhook avant de tester.", "warning");
-                    return;
-                }
-                try {
-                    const res = await fetch(url, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            action: "test",
-                            timestamp: new Date().toISOString(),
-                            contact: {
-                                entreprise: "ScanCard Pro Test",
-                                nom: "Test",
-                                prenom: "Sync",
-                                email: "test@scancard.pro",
-                                telephone: "+33 6 00 00 00 00"
-                            }
-                        })
-                    });
-                    if (res.ok) showToast("Connexion Webhook réussie !", "success");
-                    else showToast(`Le Webhook a répondu avec le statut ${res.status}.`, "warning");
-                } catch {
-                    showToast("Impossible de joindre le Webhook (vérifiez l'URL ou CORS).", "error");
-                }
-            });
-
-            // Modale QR Code
-            document.getElementById("closeQrModalBtn").addEventListener("click", () => {
-                document.getElementById("qrModal").classList.add("hidden");
-            });
-            document.getElementById("qrDownloadVcfBtn").addEventListener("click", () => {
-                if (currentQrCard) downloadSingleVcf(currentQrCard);
-            });
-
-            // Lightbox
-            document.getElementById("closeLightboxBtn").addEventListener("click", () => {
-                document.getElementById("lightboxModal").classList.add("hidden");
-            });
-            document.getElementById("lightboxModal").addEventListener("click", (e) => {
-                if (e.target.id === "lightboxModal") {
-                    document.getElementById("lightboxModal").classList.add("hidden");
-                }
-            });
-
-            // Suppression
-            document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
-                pendingDeleteId = null;
-                document.getElementById("deleteModal").classList.add("hidden");
-            });
-            document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
-                if (!pendingDeleteId) return;
-                const card = state.cards.find(c => c.id === pendingDeleteId);
-                try {
-                    await deleteCardFromDb(pendingDeleteId);
-                    if (card) await syncCardToWebhook("delete", card);
-                    state.cards = state.cards.filter(c => c.id !== pendingDeleteId);
-                    pendingDeleteId = null;
-                    document.getElementById("deleteModal").classList.add("hidden");
-                    renderAll();
-                    showToast("Carte supprimée.", "info");
-                } catch {
-                    showToast("Erreur lors de la suppression.", "error");
-                }
-            });
-        }
-
-        // =====================================================================
-        // 12. DÉMARRAGE DE L'APPLICATION
-        // =====================================================================
-        window.addEventListener("DOMContentLoaded", async () => {
-            lucide.createIcons();
-            initAuthEvents();
-            initEvents();
-
-            const localSession = getStoredLocalSession();
-            if (localSession) {
-                await enterAuthenticatedApp(localSession);
-                return;
-            }
-
-            if (!auth) {
-                leaveAuthenticatedApp();
-                return;
-            }
-
-            onAuthStateChanged(auth, async (user) => {
-                if (user) {
-                    await enterAuthenticatedApp(user);
-                } else if (!getStoredLocalSession()) {
-                    leaveAuthenticatedApp();
-                }
-            });
+          })
         });
-    </script>
+        showToast("Contact synchronisé vers le Cloud");
+      } catch {
+        showToast("Échec de l'envoi au Webhook", true);
+      }
+    }
+
+    // ===================== RENDU DE L'INTERFACE =====================
+    function renderApp() {
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const companies = {};
+      cards.forEach(c => {
+        const key = c.company.trim() || "Sans entreprise";
+        companies[key] = (companies[key] || 0) + 1;
+      });
+      const companyNames = Object.keys(companies).sort((a, b) => a.localeCompare(b, "fr"));
+
+      document.getElementById("statsCount").textContent = cards.length;
+      document.getElementById("statsFolders").textContent = companyNames.length;
+
+      // Dossiers
+      const foldersEl = document.getElementById("foldersList");
+      foldersEl.innerHTML = "";
+
+      const allBtn = document.createElement("button");
+      allBtn.className = `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition ${selectedFolder === "ALL" ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-100"}`;
+      allBtn.innerHTML = `<span class="flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4"></i>Toutes les cartes</span><span class="px-1.5 py-0.5 rounded bg-white text-[11px] border border-slate-200">${cards.length}</span>`;
+      allBtn.onclick = () => { selectedFolder = "ALL"; renderApp(); };
+      foldersEl.appendChild(allBtn);
+
+      companyNames.forEach(name => {
+        const btn = document.createElement("button");
+        const active = selectedFolder === name;
+        btn.className = `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${active ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-slate-700 hover:bg-slate-100"}`;
+        btn.innerHTML = `<span class="flex items-center gap-2 truncate"><i data-lucide="folder" class="w-4 h-4 shrink-0 text-amber-500"></i><span class="truncate">${name}</span></span><span class="px-1.5 py-0.5 rounded bg-white text-[11px] border border-slate-200">${companies[name]}</span>`;
+        btn.onclick = () => { selectedFolder = name; renderApp(); };
+        foldersEl.appendChild(btn);
+      });
+
+      document.getElementById("currentFolderBadge").textContent = selectedFolder === "ALL" ? "Toutes les cartes" : `Dossier : ${selectedFolder}`;
+
+      // Filtrage
+      const filtered = cards.filter(c => {
+        const matchFolder = selectedFolder === "ALL" || (c.company.trim() || "Sans entreprise") === selectedFolder;
+        const text = `${c.company} ${c.firstName} ${c.lastName} ${c.title} ${c.email} ${c.phone}`.toLowerCase();
+        return matchFolder && (!query || text.includes(query));
+      });
+
+      const grid = document.getElementById("cardsGrid");
+      const empty = document.getElementById("emptyState");
+      grid.innerHTML = "";
+
+      if (filtered.length === 0) {
+        empty.classList.remove("hidden");
+      } else {
+        empty.classList.add("hidden");
+        filtered.forEach(card => {
+          const el = document.createElement("div");
+          el.className = "bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col";
+          el.innerHTML = `
+            <div class="h-32 bg-slate-100 flex items-center justify-center relative overflow-hidden">
+              ${card.image
+                ? `<img src="${card.image}" class="w-full h-full object-cover" alt="Carte" />`
+                : `<div class="text-slate-300 flex flex-col items-center"><i data-lucide="image" class="w-8 h-8"></i><span class="text-[10px] mt-1">Sans photo</span></div>`
+              }
+              <span class="absolute top-2 left-2 px-2 py-0.5 bg-slate-900/75 text-white text-[10px] font-semibold rounded-md backdrop-blur-sm">
+                ${card.company}
+              </span>
+            </div>
+            <div class="p-4 flex-1 flex flex-col">
+              <h3 class="text-sm font-bold text-slate-900">${card.firstName} ${card.lastName}</h3>
+              <p class="text-xs text-slate-500 mb-2">${card.title || "Contact"}</p>
+              <div class="space-y-1 text-xs text-slate-600 mb-4 flex-1">
+                ${card.phone ? `<div class="flex items-center gap-1.5"><i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400"></i><a href="tel:${card.phone}" class="hover:text-indigo-600">${card.phone}</a></div>` : ""}
+                ${card.email ? `<div class="flex items-center gap-1.5 truncate"><i data-lucide="mail" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i><a href="mailto:${card.email}" class="hover:text-indigo-600 truncate">${card.email}</a></div>` : ""}
+              </div>
+              <div class="flex items-center gap-1.5 pt-3 border-t border-slate-100">
+                <button data-qr="${card.id}" class="flex-1 py-1.5 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1">
+                  <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR
+                </button>
+                <button data-vcf="${card.id}" class="flex-1 py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> .vcf
+                </button>
+                <button data-edit="${card.id}" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-lg" title="Modifier">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button data-del="${card.id}" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Supprimer">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+          grid.appendChild(el);
+        });
+
+        grid.querySelectorAll("[data-qr]").forEach(b => b.onclick = () => openQrModal(cards.find(c => c.id === b.dataset.qr)));
+        grid.querySelectorAll("[data-vcf]").forEach(b => b.onclick = () => downloadVCard(cards.find(c => c.id === b.dataset.vcf)));
+        grid.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEditModal(cards.find(c => c.id === b.dataset.edit)));
+        grid.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+          const card = cards.find(c => c.id === b.dataset.del);
+          if (confirm(`Supprimer ${card.firstName} ${card.lastName} ?`)) {
+            await deleteCardFromDB(card.id);
+            syncCardToWebhook("delete", card);
+            loadCards();
+          }
+        });
+      }
+
+      lucide.createIcons();
+    }
+
+    // ===================== MODALES & ACTIONS =====================
+    function openAddModal() {
+      document.getElementById("modalTitle").textContent = "Nouvelle carte de visite";
+      document.getElementById("cardForm").reset();
+      document.getElementById("editCardId").value = "";
+      pendingImageDataUrl = "";
+      document.getElementById("imagePreview").classList.add("hidden");
+      document.getElementById("uploadPlaceholder").classList.remove("hidden");
+      document.getElementById("cardModal").classList.remove("hidden");
+    }
+
+    function openEditModal(card) {
+      document.getElementById("modalTitle").textContent = "Modifier la carte";
+      document.getElementById("editCardId").value = card.id;
+      document.getElementById("fieldCompany").value = card.company || "";
+      document.getElementById("fieldFirstName").value = card.firstName || "";
+      document.getElementById("fieldLastName").value = card.lastName || "";
+      document.getElementById("fieldTitle").value = card.title || "";
+      document.getElementById("fieldPhone").value = card.phone || "";
+      document.getElementById("fieldEmail").value = card.email || "";
+      document.getElementById("fieldNotes").value = card.notes || "";
+      pendingImageDataUrl = card.image || "";
+      if (pendingImageDataUrl) {
+        document.getElementById("imagePreview").src = pendingImageDataUrl;
+        document.getElementById("imagePreview").classList.remove("hidden");
+        document.getElementById("uploadPlaceholder").classList.add("hidden");
+      } else {
+        document.getElementById("imagePreview").classList.add("hidden");
+        document.getElementById("uploadPlaceholder").classList.remove("hidden");
+      }
+      document.getElementById("cardModal").classList.remove("hidden");
+    }
+
+    async function addSampleCard() {
+      const samples = [
+        { company: "Studio Alpha", firstName: "Lucas", lastName: "Bernard", title: "Architecte Solution", phone: "+33 6 11 22 33 44", email: "l.bernard@studioalpha.fr", notes: "Rencontré au salon Tech" },
+        { company: "GreenNova", firstName: "Camille", lastName: "Laurent", title: "Directrice Marketing", phone: "+33 6 55 44 33 22", email: "camille@greennova.fr", notes: "Partenariat potentiel" }
+      ];
+      const pick = samples[Math.floor(Math.random() * samples.length)];
+      const card = { id: "c_" + Date.now(), ...pick, image: "", createdAt: Date.now() };
+      await saveCardToDB(card);
+      showToast(`Carte d'exemple ajoutée dans ${card.company}`);
+      loadCards();
+    }
+
+    async function exportAllZip() {
+      if (cards.length === 0) return showToast("Aucune carte à exporter.", true);
+      const zip = new JSZip();
+      const csvRows = [["Entreprise", "Nom", "Prenom", "Poste", "Telephone", "Email", "Notes"].join(";")];
+
+      cards.forEach(c => {
+        const folderName = sanitizeFileName(c.company);
+        const fileName = `${folderName}_${sanitizeFileName(c.lastName)}_${sanitizeFileName(c.firstName)}`;
+        csvRows.push([c.company, c.lastName, c.firstName, c.title, c.phone, c.email, (c.notes || "").replace(/;/g, ",")].join(";"));
+
+        if (c.image && c.image.includes("base64,")) {
+          const b64 = c.image.split("base64,")[1];
+          zip.folder(folderName).file(`${fileName}.jpg`, b64, { base64: true });
+        }
+        zip.folder(folderName).file(`${fileName}.vcf`, generateFullVCard(c));
+      });
+
+      zip.file("contacts.csv", "\uFEFF" + csvRows.join("\n"));
+      const content = await zip.generateAsync({ type: "blob" });
+      saveAs(content, "ScanCardPro_Export.zip");
+      showToast("Archive ZIP téléchargée !");
+    }
+
+    // ===================== INITIALISATION DES ÉVÉNEMENTS =====================
+    document.addEventListener("DOMContentLoaded", () => {
+      lucide.createIcons();
+
+      // Auth Events
+      document.getElementById("tabLogin").onclick = () => setAuthMode("login");
+      document.getElementById("tabRegister").onclick = () => setAuthMode("register");
+      document.getElementById("authForm").onsubmit = handleAuthSubmit;
+      document.getElementById("authPassword").oninput = (e) => updatePwdStrength(e.target.value);
+      document.getElementById("togglePwdBtn").onclick = () => {
+        const p = document.getElementById("authPassword");
+        p.type = p.type === "password" ? "text" : "password";
+      };
+      document.getElementById("forgotPwdBtn").onclick = () => {
+        showAuthAlert("En mode local, créez un nouveau compte ou connectez-vous avec votre mot de passe enregistré.", false);
+      };
+      document.getElementById("logoutBtn").onclick = logout;
+
+      // App Events
+      document.getElementById("addCardBtn").onclick = openAddModal;
+      document.getElementById("emptyAddBtn").onclick = openAddModal;
+      document.getElementById("addSampleBtn").onclick = addSampleCard;
+      document.getElementById("emptySampleBtn").onclick = addSampleCard;
+      document.getElementById("searchInput").oninput = renderApp;
+      document.getElementById("exportZipBtn").onclick = exportAllZip;
+      document.getElementById("exportAllVcfBtn").onclick = () => {
+        if (!cards.length) return showToast("Aucune carte à exporter.", true);
+        const all = cards.map(generateFullVCard).join("\r\n");
+        saveAs(new Blob([all], { type: "text/vcard;charset=utf-8" }), "Tous_Contacts_ScanCard.vcf");
+        showToast("Fichier global .vcf prêt pour votre téléphone !");
+      };
+
+      // Card Modal
+      document.getElementById("closeCardModal").onclick = () => document.getElementById("cardModal").classList.add("hidden");
+      document.getElementById("cancelCardBtn").onclick = () => document.getElementById("cardModal").classList.add("hidden");
+      document.getElementById("cardImageInput").onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          pendingImageDataUrl = ev.target.result;
+          document.getElementById("imagePreview").src = pendingImageDataUrl;
+          document.getElementById("imagePreview").classList.remove("hidden");
+          document.getElementById("uploadPlaceholder").classList.add("hidden");
+        };
+        reader.readAsDataURL(file);
+      };
+      document.getElementById("cardForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const id = document.getElementById("editCardId").value || "c_" + Date.now();
+        const card = {
+          id,
+          company: document.getElementById("fieldCompany").value.trim(),
+          firstName: document.getElementById("fieldFirstName").value.trim(),
+          lastName: document.getElementById("fieldLastName").value.trim(),
+          title: document.getElementById("fieldTitle").value.trim(),
+          phone: document.getElementById("fieldPhone").value.trim(),
+          email: document.getElementById("fieldEmail").value.trim(),
+          notes: document.getElementById("fieldNotes").value.trim(),
+          image: pendingImageDataUrl,
+          createdAt: Date.now()
+        };
+        await saveCardToDB(card);
+        document.getElementById("cardModal").classList.add("hidden");
+        loadCards();
+        showToast(`Carte rangée dans "${card.company}"`);
+
+        const s = getSyncSettings();
+        if (s.autoVcf) downloadVCard(card);
+        if (s.webhookUrl) syncCardToWebhook("upsert", card);
+      };
+
+      // QR Modal
+      document.getElementById("closeQrModal").onclick = () => document.getElementById("qrModal").classList.add("hidden");
+      document.getElementById("qrDownloadVcfBtn").onclick = () => { if (currentQrCard) downloadVCard(currentQrCard); };
+
+      // Sync Modal
+      document.getElementById("openSyncBtn").onclick = () => {
+        const s = getSyncSettings();
+        document.getElementById("syncAutoVcf").checked = !!s.autoVcf;
+        document.getElementById("syncWebhookUrl").value = s.webhookUrl || "";
+        document.getElementById("syncModal").classList.remove("hidden");
+      };
+      document.getElementById("closeSyncModal").onclick = () => document.getElementById("syncModal").classList.add("hidden");
+      document.getElementById("saveSyncBtn").onclick = () => {
+        const settings = {
+          autoVcf: document.getElementById("syncAutoVcf").checked,
+          webhookUrl: document.getElementById("syncWebhookUrl").value.trim()
+        };
+        localStorage.setItem(getSyncKey(), JSON.stringify(settings));
+        updateHeaderSyncBadge();
+        document.getElementById("syncModal").classList.add("hidden");
+        showToast("Réglages de synchronisation enregistrés");
+      };
+      document.getElementById("testWebhookBtn").onclick = async () => {
+        const url = document.getElementById("syncWebhookUrl").value.trim();
+        if (!url) return showToast("Veuillez saisir une URL de webhook", true);
+        try {
+          await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "test", app: "ScanCard Pro" }) });
+          showToast("Signal de test envoyé au Webhook !");
+        } catch {
+          showToast("Impossible de joindre le Webhook", true);
+        }
+      };
+
+      // Auto-restauration session
+      const saved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+      if (saved) {
+        try {
+          startSession(JSON.parse(saved), !!localStorage.getItem(SESSION_KEY));
+        } catch {
+          logout();
+        }
+      }
+    });
+  </script>
 </body>
 </html>
