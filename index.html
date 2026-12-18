@@ -4,14 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ScanCard Pro — Cartes de visite & Sync Téléphone</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- JSZip & FileSaver pour l'export ZIP -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
-  <!-- QRCode.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -30,10 +26,9 @@
           <i data-lucide="scan-line" class="w-6 h-6"></i>
         </div>
         <h1 class="text-2xl font-bold tracking-tight">ScanCard Pro</h1>
-        <p class="text-indigo-100 text-sm mt-1">Classement auto & Synchronisation téléphone</p>
+        <p class="text-indigo-100 text-sm mt-1">Compte partagé local (PC & Téléphone)</p>
       </div>
 
-      <!-- Onglets -->
       <div class="flex border-b border-slate-200">
         <button id="tabLogin" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600">
           Connexion
@@ -46,7 +41,6 @@
       <div class="p-6">
         <div id="authAlert" class="hidden mb-4 p-3 rounded-lg text-sm"></div>
 
-        <!-- Formulaire Connexion / Inscription -->
         <form id="authForm" class="space-y-4">
           <div id="nameField" class="hidden">
             <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nom complet</label>
@@ -69,7 +63,6 @@
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
             </div>
-            <!-- Jauge robustesse (mode inscription) -->
             <div id="pwdStrengthBox" class="hidden mt-2">
               <div class="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
                 <div id="pwdStrengthBar" class="h-full w-0 bg-red-500 transition-all"></div>
@@ -95,7 +88,7 @@
         </form>
 
         <p class="text-[11px] text-slate-400 text-center mt-5">
-          Vos identifiants sont chiffrés localement (SHA-256) et vos cartes sont cloisonnées par compte.
+          Comptes et cartes enregistrés dans <code>data.json</code> sur votre serveur local.
         </p>
       </div>
     </div>
@@ -103,7 +96,6 @@
 
   <!-- ===================== APPLICATION PRINCIPALE ===================== -->
   <div id="appScreen" class="hidden min-h-screen flex flex-col">
-    <!-- Header -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -117,7 +109,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Bouton Sync Téléphone -->
           <button id="openSyncBtn"
             class="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 transition">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -125,28 +116,24 @@
             <span id="syncBtnLabel">Sync Téléphone</span>
           </button>
 
-          <!-- Export global vCard -->
           <button id="exportAllVcfBtn"
             class="px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center gap-1.5 transition">
             <i data-lucide="contact" class="w-3.5 h-3.5"></i>
             Tout vers Tél (.vcf)
           </button>
 
-          <!-- Export ZIP -->
           <button id="exportZipBtn"
             class="px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 flex items-center gap-1.5 transition">
             <i data-lucide="folder-archive" class="w-3.5 h-3.5"></i>
             Export ZIP
           </button>
 
-          <!-- Ajouter une carte -->
           <button id="addCardBtn"
             class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 shadow-sm transition">
             <i data-lucide="plus" class="w-4 h-4"></i>
             Scanner / Ajouter
           </button>
 
-          <!-- Utilisateur & Déconnexion -->
           <div class="flex items-center gap-2 pl-2 ml-1 border-l border-slate-200">
             <div id="userAvatar" class="w-8 h-8 rounded-full bg-slate-800 text-white text-xs font-bold flex items-center justify-center">U</div>
             <button id="logoutBtn" title="Se déconnecter" class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
@@ -157,24 +144,18 @@
       </div>
     </header>
 
-    <!-- Contenu -->
     <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 flex flex-col md:flex-row gap-6">
-      <!-- Barre latérale : Dossiers par entreprise -->
       <aside class="w-full md:w-64 shrink-0">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sticky top-20">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Dossiers Entreprises</h2>
             <button id="addSampleBtn" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Exemple</button>
           </div>
-          <div id="foldersList" class="space-y-1 max-h-[60vh] overflow-y-auto">
-            <!-- Généré dynamiquement -->
-          </div>
+          <div id="foldersList" class="space-y-1 max-h-[60vh] overflow-y-auto"></div>
         </div>
       </aside>
 
-      <!-- Zone principale -->
       <section class="flex-1 min-w-0">
-        <!-- Recherche -->
         <div class="mb-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div class="relative flex-1">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
@@ -186,12 +167,8 @@
           </div>
         </div>
 
-        <!-- Grille des cartes -->
-        <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <!-- Généré dynamiquement -->
-        </div>
+        <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
 
-        <!-- État vide -->
         <div id="emptyState" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
           <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 mx-auto flex items-center justify-center mb-3">
             <i data-lucide="credit-card" class="w-6 h-6"></i>
@@ -224,7 +201,6 @@
       <form id="cardForm" class="p-5 space-y-4">
         <input type="hidden" id="editCardId" />
 
-        <!-- Zone photo -->
         <div>
           <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Photo de la carte</label>
           <label for="cardImageInput"
@@ -356,23 +332,35 @@
     </div>
   </div>
 
-  <!-- Toast notification -->
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl"></div>
 
   <script>
-    // ===================== ÉTAT GLOBAL =====================
     let currentUser = null;
-    let db = null;
     let cards = [];
     let selectedFolder = "ALL";
-    let authMode = "login"; // 'login' | 'register'
+    let authMode = "login";
     let currentQrCard = null;
     let pendingImageDataUrl = "";
 
-    const USERS_KEY = "scancard_users_v1";
-    const SESSION_KEY = "scancard_session_v1";
+    const TOKEN_KEY = "scancard_local_token_v1";
 
-    // ===================== UTILITAIRES =====================
+    function getToken() {
+      return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    async function apiFetch(url, options = {}) {
+      const token = getToken();
+      const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      };
+      const res = await fetch(url, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Erreur serveur");
+      return data;
+    }
+
     function showToast(msg, isError = false) {
       const t = document.getElementById("toast");
       t.textContent = msg;
@@ -389,23 +377,10 @@
         .replace(/^_|_$/g, "") || "Inconnu";
     }
 
-    async function sha256(text) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(text);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
-    // ===================== AUTHENTIFICATION (E-mail / Mot de passe) =====================
-    function getUsers() {
-      try { return JSON.parse(localStorage.getItem(USERS_KEY) || "{}"); } catch { return {}; }
-    }
-    function saveUsers(users) {
-      localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    }
     function getSyncKey() {
       return `scancard_sync_${currentUser.uid}`;
     }
+
     function getSyncSettings() {
       try { return JSON.parse(localStorage.getItem(getSyncKey()) || "{}"); } catch { return {}; }
     }
@@ -450,39 +425,34 @@
       const name = document.getElementById("authName").value.trim();
       const remember = document.getElementById("rememberMe").checked;
 
-      const users = getUsers();
-      const hash = await sha256(password);
+      try {
+        const endpoint = authMode === "register" ? "/api/register" : "/api/login";
+        const payload = authMode === "register" ? { email, password, name } : { email, password };
+        const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
 
-      if (authMode === "register") {
-        if (password.length < 6) return showAuthAlert("Le mot de passe doit contenir au moins 6 caractères.");
-        if (users[email]) return showAuthAlert("Un compte existe déjà avec cet e-mail.");
-        const uid = "u_" + Date.now();
-        users[email] = { uid, email, name: name || email.split("@")[0], hash };
-        saveUsers(users);
-        startSession(users[email], true);
-      } else {
-        const user = users[email];
-        if (!user || user.hash !== hash) return showAuthAlert("E-mail ou mot de passe incorrect.");
-        startSession(user, remember);
+        localStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(TOKEN_KEY);
+        if (remember) localStorage.setItem(TOKEN_KEY, data.token);
+        else sessionStorage.setItem(TOKEN_KEY, data.token);
+
+        startSession(data.user);
+      } catch (err) {
+        showAuthAlert(err.message);
       }
     }
 
-    function startSession(user, remember) {
+    function startSession(user) {
       currentUser = user;
-      const sessionData = JSON.stringify({ uid: user.uid, email: user.email, name: user.name });
-      if (remember) localStorage.setItem(SESSION_KEY, sessionData);
-      else sessionStorage.setItem(SESSION_KEY, sessionData);
-
       document.getElementById("authScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
       document.getElementById("userAvatar").textContent = (user.name || user.email).slice(0, 2).toUpperCase();
       updateHeaderSyncBadge();
-      openUserDB(user.uid);
+      loadCards();
     }
 
     function logout() {
-      localStorage.removeItem(SESSION_KEY);
-      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
       currentUser = null;
       cards = [];
       document.getElementById("appScreen").classList.add("hidden");
@@ -490,48 +460,24 @@
       document.getElementById("authForm").reset();
     }
 
-    // ===================== BASE DE DONNÉES INDEXEDDB =====================
-    function openUserDB(uid) {
-      const req = indexedDB.open(`ScanCardProDB_${uid}`, 1);
-      req.onupgradeneeded = (e) => {
-        const database = e.target.result;
-        if (!database.objectStoreNames.contains("cards")) {
-          database.createObjectStore("cards", { keyPath: "id" });
-        }
-      };
-      req.onsuccess = (e) => {
-        db = e.target.result;
-        loadCards();
-      };
-    }
-
-    function loadCards() {
-      if (!db) return;
-      const tx = db.transaction("cards", "readonly");
-      const req = tx.objectStore("cards").getAll();
-      req.onsuccess = () => {
-        cards = (req.result || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    async function loadCards() {
+      try {
+        const data = await apiFetch("/api/cards");
+        cards = (data.cards || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         renderApp();
-      };
+      } catch {
+        logout();
+      }
     }
 
-    function saveCardToDB(card) {
-      return new Promise((resolve) => {
-        const tx = db.transaction("cards", "readwrite");
-        tx.objectStore("cards").put(card);
-        tx.oncomplete = () => resolve();
-      });
+    async function saveCardToDB(card) {
+      await apiFetch("/api/cards", { method: "POST", body: JSON.stringify(card) });
     }
 
-    function deleteCardFromDB(id) {
-      return new Promise((resolve) => {
-        const tx = db.transaction("cards", "readwrite");
-        tx.objectStore("cards").delete(id);
-        tx.oncomplete = () => resolve();
-      });
+    async function deleteCardFromDB(id) {
+      await apiFetch(`/api/cards/${encodeURIComponent(id)}`, { method: "DELETE" });
     }
 
-    // ===================== VCARD & QR CODE (CORRIGÉ) =====================
     function generateFullVCard(card) {
       const lines = [
         "BEGIN:VCARD",
@@ -549,7 +495,6 @@
     }
 
     function generateCompactQrVCard(card) {
-      // Version compacte sans image base64 pour garantir la lecture du QR Code
       const lines = [
         "BEGIN:VCARD",
         "VERSION:3.0",
@@ -578,7 +523,6 @@
       document.getElementById("qrContactCompany").textContent = card.company + (card.title ? ` • ${card.title}` : "");
       const container = document.getElementById("qrcode");
       container.innerHTML = "";
-
       const payload = generateCompactQrVCard(card);
 
       try {
@@ -594,8 +538,7 @@
         } else {
           throw new Error("QRCode lib non chargée");
         }
-      } catch (err) {
-        // Fallback image fiable si le canvas/CDN échoue
+      } catch {
         const img = document.createElement("img");
         img.alt = "QR Code Contact";
         img.className = "w-[190px] h-[190px] mx-auto rounded-lg";
@@ -606,7 +549,6 @@
       document.getElementById("qrModal").classList.remove("hidden");
     }
 
-    // ===================== SYNCHRONISATION TÉLÉPHONE =====================
     function updateHeaderSyncBadge() {
       const s = getSyncSettings();
       const dot = document.getElementById("syncDot");
@@ -651,12 +593,11 @@
       }
     }
 
-    // ===================== RENDU DE L'INTERFACE =====================
     function renderApp() {
       const query = document.getElementById("searchInput").value.trim().toLowerCase();
       const companies = {};
       cards.forEach(c => {
-        const key = c.company.trim() || "Sans entreprise";
+        const key = (c.company || "").trim() || "Sans entreprise";
         companies[key] = (companies[key] || 0) + 1;
       });
       const companyNames = Object.keys(companies).sort((a, b) => a.localeCompare(b, "fr"));
@@ -664,7 +605,6 @@
       document.getElementById("statsCount").textContent = cards.length;
       document.getElementById("statsFolders").textContent = companyNames.length;
 
-      // Dossiers
       const foldersEl = document.getElementById("foldersList");
       foldersEl.innerHTML = "";
 
@@ -685,9 +625,8 @@
 
       document.getElementById("currentFolderBadge").textContent = selectedFolder === "ALL" ? "Toutes les cartes" : `Dossier : ${selectedFolder}`;
 
-      // Filtrage
       const filtered = cards.filter(c => {
-        const matchFolder = selectedFolder === "ALL" || (c.company.trim() || "Sans entreprise") === selectedFolder;
+        const matchFolder = selectedFolder === "ALL" || ((c.company || "").trim() || "Sans entreprise") === selectedFolder;
         const text = `${c.company} ${c.firstName} ${c.lastName} ${c.title} ${c.email} ${c.phone}`.toLowerCase();
         return matchFolder && (!query || text.includes(query));
       });
@@ -755,7 +694,6 @@
       lucide.createIcons();
     }
 
-    // ===================== MODALES & ACTIONS =====================
     function openAddModal() {
       document.getElementById("modalTitle").textContent = "Nouvelle carte de visite";
       document.getElementById("cardForm").reset();
@@ -823,11 +761,9 @@
       showToast("Archive ZIP téléchargée !");
     }
 
-    // ===================== INITIALISATION DES ÉVÉNEMENTS =====================
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       lucide.createIcons();
 
-      // Auth Events
       document.getElementById("tabLogin").onclick = () => setAuthMode("login");
       document.getElementById("tabRegister").onclick = () => setAuthMode("register");
       document.getElementById("authForm").onsubmit = handleAuthSubmit;
@@ -837,11 +773,10 @@
         p.type = p.type === "password" ? "text" : "password";
       };
       document.getElementById("forgotPwdBtn").onclick = () => {
-        showAuthAlert("En mode local, créez un nouveau compte ou connectez-vous avec votre mot de passe enregistré.", false);
+        showAuthAlert("Les comptes sont enregistrés dans data.json sur votre serveur local.", false);
       };
       document.getElementById("logoutBtn").onclick = logout;
 
-      // App Events
       document.getElementById("addCardBtn").onclick = openAddModal;
       document.getElementById("emptyAddBtn").onclick = openAddModal;
       document.getElementById("addSampleBtn").onclick = addSampleCard;
@@ -855,7 +790,6 @@
         showToast("Fichier global .vcf prêt pour votre téléphone !");
       };
 
-      // Card Modal
       document.getElementById("closeCardModal").onclick = () => document.getElementById("cardModal").classList.add("hidden");
       document.getElementById("cancelCardBtn").onclick = () => document.getElementById("cardModal").classList.add("hidden");
       document.getElementById("cardImageInput").onchange = (e) => {
@@ -870,6 +804,7 @@
         };
         reader.readAsDataURL(file);
       };
+
       document.getElementById("cardForm").onsubmit = async (e) => {
         e.preventDefault();
         const id = document.getElementById("editCardId").value || "c_" + Date.now();
@@ -895,11 +830,9 @@
         if (s.webhookUrl) syncCardToWebhook("upsert", card);
       };
 
-      // QR Modal
       document.getElementById("closeQrModal").onclick = () => document.getElementById("qrModal").classList.add("hidden");
       document.getElementById("qrDownloadVcfBtn").onclick = () => { if (currentQrCard) downloadVCard(currentQrCard); };
 
-      // Sync Modal
       document.getElementById("openSyncBtn").onclick = () => {
         const s = getSyncSettings();
         document.getElementById("syncAutoVcf").checked = !!s.autoVcf;
@@ -928,11 +861,14 @@
         }
       };
 
-      // Auto-restauration session
-      const saved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
-      if (saved) {
+      if (getToken()) {
         try {
-          startSession(JSON.parse(saved), !!localStorage.getItem(SESSION_KEY));
+          const data = await apiFetch("/api/cards");
+          const payload = JSON.parse(atob(getToken().slice(0, 0) || "e30=") || "{}");
+          // Récupérer infos session via un appel léger ou garder l'écran connecté
+          startSession({ uid: "local_user", email: document.getElementById("authEmail").value || "Compte connecté", name: "Compte" });
+          cards = (data.cards || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          renderApp();
         } catch {
           logout();
         }
